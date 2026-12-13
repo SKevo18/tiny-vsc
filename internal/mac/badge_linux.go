@@ -14,7 +14,7 @@ func Badge(count int) {
 	bus, err := dbus.SessionBus()
 	if err == nil {
 		err = bus.Emit("/dev/tiny_vsc/editor", "com.canonical.Unity.LauncherEntry.Update",
-			"application://dev.tiny-vsc.editor.wails.desktop", map[string]dbus.Variant{
+			"application://dev.tiny-vsc.editor.desktop", map[string]dbus.Variant{
 				"count":         dbus.MakeVariant(int64(count)),
 				"count-visible": dbus.MakeVariant(count > 0),
 			})

@@ -7,7 +7,7 @@ import info from '../build/darwin/Info.json';
 // The caller builds dist/ first. CI shares one Vite build across all four runners.
 const version = pkg.version;
 const numericVersion = version.split('-')[0];
-const prefix = `tiny-vsc-wails-${version}`;
+const prefix = `tiny-vsc-${version}`;
 const release = 'bin/release';
 const goarch = (await $`go env GOARCH`.text()).trim();
 const universal = process.argv[2] === '--universal';
@@ -76,7 +76,8 @@ async function macOS(stage: string) {
 }
 
 async function linux(stage: string) {
-    await compile('bin/tiny-vsc');
+    const binary = 'bin/tiny-vsc';
+    await compile(binary);
     const cli = await wailsCLI();
     const arch = goarch === 'amd64' ? 'x64' : 'arm64';
     const base = `${prefix}-linux-${arch}`;
@@ -85,15 +86,13 @@ async function linux(stage: string) {
             .env({ ...process.env, GOARCH: goarch, TINY_VSC_VERSION: version });
     }
 
-    // linuxdeploy requires the executable and icon basenames to match the desktop entry.
-    const binary = `${stage}/tiny-vsc-wails`;
+    // linuxdeploy requires the icon basename to match the desktop entry.
     const icon = `${stage}/${info.CFBundleIdentifier}.png`;
     const desktop = `build/linux/${info.CFBundleIdentifier}.desktop`;
-    await link('bin/tiny-vsc', binary);
     await link('build/icons/icon.png', icon);
     await $`go run ${cli} generate appimage -binary ${binary} -icon ${icon} -desktopfile ${desktop} -builddir ${stage}/build -outputdir ${stage}`;
     const imageArch = goarch === 'amd64' ? 'x86_64' : 'aarch64';
-    await rename(`${binary}-${imageArch}.AppImage`, `${release}/${base}.AppImage`);
+    await rename(`${stage}/tiny-vsc-${imageArch}.AppImage`, `${release}/${base}.AppImage`);
 }
 
 async function windows(stage: string) {

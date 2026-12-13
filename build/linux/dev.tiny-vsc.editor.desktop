@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Tiny VSC Wails
+Name=Tiny VSC
 GenericName=Code Editor
 Comment=A fast, git-first code editor
-Exec=tiny-vsc-wails %F
-Icon=dev.tiny-vsc.editor.wails
+Exec=tiny-vsc %F
+Icon=dev.tiny-vsc.editor
 Categories=Development;IDE;TextEditor;
 Terminal=false
 StartupNotify=true

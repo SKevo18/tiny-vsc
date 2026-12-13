@@ -2,14 +2,14 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 
-!define Product "Tiny VSC Wails"
-!define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\dev.tiny-vsc.editor.wails"
+!define Product "Tiny VSC"
+!define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\dev.tiny-vsc.editor"
 !define WebViewKey "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 !define MUI_ICON "..\icons\icon.ico"
 !define MUI_UNICON "..\icons\icon.ico"
 
 Name "${Product}"
-OutFile "..\..\bin\release\tiny-vsc-wails-${Version}-windows-x64-setup.exe"
+OutFile "..\..\bin\release\tiny-vsc-${Version}-windows-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${Product}"
 InstallDirRegKey HKCU "${UninstallKey}" "InstallLocation"
 RequestExecutionLevel user

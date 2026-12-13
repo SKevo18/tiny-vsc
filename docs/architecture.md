@@ -40,8 +40,8 @@ Methods are `<namespace>.<method>`:
 | `history` | `add`, `list`, `read` (local history of saved files) |
 | `extensions` | `list` (installed extensions with path and manifest, `%placeholders%` resolved), `installVsix {path}`, `installFromFolder {path}`, `uninstall {id}`, `openVsxSearch {query, offset, size}`, `openVsxDetails {namespace, name}`, `openVsxInstall {namespace, name, version?}`, `openVsxLatest {ids}` (the latest release of each id Open VSX knows, with its pre-release and deprecation flags), `controlList` (VS Code's malicious and deprecated extensions, cached for 4 hours), `vscodeInstalled` |
 
-User settings live in `<config dir>/Tiny VSC Wails/User` and state in `<data dir>/Tiny VSC Wails/State`, both under
-`~/Library/Application Support/Tiny VSC Wails` on macOS. The experimental build does not move the stable profile.
+User settings live in `<config dir>/Tiny VSC/User` and state in `<data dir>/Tiny VSC/State`, both under
+`~/Library/Application Support/Tiny VSC` on macOS.
 
 Events (`on(topic, fn)`):
 

@@ -22,9 +22,9 @@ import (
 	"github.com/SKevo18/tiny-vsc/internal/workspace"
 )
 
-const Name = "Tiny VSC Wails"
+const Name = "Tiny VSC"
 
-// StandardPaths keeps the experimental build separate from the stable editor.
+// StandardPaths locates the user's Tiny VSC settings and persistent state.
 func StandardPaths() (rpc.Paths, error) {
 	config, err := os.UserConfigDir()
 	if err != nil {

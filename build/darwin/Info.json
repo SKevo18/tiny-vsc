@@ -1,8 +1,8 @@
 {
   "CFBundleDevelopmentRegion": "en",
-  "CFBundleDisplayName": "Tiny VSC Wails",
-  "CFBundleName": "Tiny VSC Wails",
-  "CFBundleIdentifier": "dev.tiny-vsc.editor.wails",
+  "CFBundleDisplayName": "Tiny VSC",
+  "CFBundleName": "Tiny VSC",
+  "CFBundleIdentifier": "dev.tiny-vsc.editor",
   "CFBundleExecutable": "tiny-vsc",
   "CFBundleIconFile": "icon.icns",
   "CFBundleInfoDictionaryVersion": "6.0",

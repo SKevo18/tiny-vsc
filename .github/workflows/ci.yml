@@ -1,13 +1,13 @@
-name: Wails CI
+name: CI
 
 on:
   push:
-    branches: [wails]
+    branches: [main]
   pull_request:
   workflow_call:
     inputs:
       revision:
-        description: Commit of the validated Wails release tag
+        description: Commit of the validated release tag
         type: string
         required: true
 
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: wails-ci-${{ inputs.revision || github.ref }}
+  group: ci-${{ inputs.revision || github.ref }}
   cancel-in-progress: ${{ !inputs.revision }}
 
 jobs:

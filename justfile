@@ -67,14 +67,13 @@ icons:
 changelog:
     git cliff --output CHANGELOG.md
 
-# Bump package.json, update the changelog, commit and tag an experimental prerelease
+# Bump package.json, update the changelog, commit and tag a release
 release version:
     #!/usr/bin/env bash
     set -euo pipefail
     version={{quote(version)}}
-    version="${version#wails-}"
     version="${version#v}"
-    tag="wails-v$version"
+    tag="v$version"
     if [ -n "$(git status --porcelain)" ]; then echo "working tree is not clean" >&2; exit 1; fi
     if git show-ref --verify --quiet "refs/tags/$tag"; then echo "$tag already exists" >&2; exit 1; fi
     bun scripts/bump-version.ts "$version"

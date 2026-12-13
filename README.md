@@ -10,7 +10,7 @@
 
 ---
 
-This branch runs the same SolidJS workbench and Monaco editor on [Wails v3](https://wails.io/) with a Go backend. **Tiny VSC Wails** installs alongside Tiny VSC and keeps a separate profile. On first run it reads your existing VS Code `settings.json` and `keybindings.json`.
+Tiny VSC runs a SolidJS workbench and the Monaco editor on [Wails v3](https://wails.io/) with a Go backend. Upgrades reuse your Tiny VSC profile. On first run it reads your existing VS Code `settings.json` and `keybindings.json`.
 
 ## Features
 
@@ -67,7 +67,7 @@ This branch runs the same SolidJS workbench and Monaco editor on [Wails v3](http
 
 ## Install
 
-Run `just build` or download the artifact for your platform from [Wails CI](../../actions/workflows/ci.yml?query=branch%3Awails). Tagged experiments appear as `wails-v*` prereleases, separate from the stable builds.
+Download the [latest release](../../releases/latest), try a [CI build from main](../../actions/workflows/ci.yml?query=branch%3Amain) or build locally with `just build`.
 
 | Platform | Files |
 | --- | --- |
@@ -75,7 +75,7 @@ Run `just build` or download the artifact for your platform from [Wails CI](../.
 | Linux x64 and arm64 | `.AppImage`, `.deb`, `.rpm` |
 | Windows 10+ x64 | `-setup.exe` |
 
-Move `Tiny VSC Wails.app` to Applications. The bundle has an ad hoc signature and lacks Apple notarization. If macOS blocks a downloaded copy, verify its source before allowing it in System Settings > Privacy & Security.
+Move `Tiny VSC.app` to Applications. The bundle has an ad hoc signature and lacks Apple notarization. If macOS blocks a downloaded copy, verify its source before allowing it in System Settings > Privacy & Security.
 
 Language servers and formatters are not bundled. Tiny VSC finds them on your `PATH` (using your login shell environment) and tells you how to install a missing one when you open a file that needs it.
 
@@ -116,11 +116,11 @@ See [docs/architecture.md](docs/architecture.md) for the RPC methods, core event
 
 ## Releasing
 
-GitHub Actions publishes an experimental prerelease when a `wails-v*` tag is pushed:
+GitHub Actions builds all platforms and publishes the release when you push its `v*` tag. Tags with a suffix such as `-rc.1` publish as prereleases.
 
 ```sh
 just release 0.2.0     # bump package.json, update CHANGELOG.md, commit and tag
-git push origin HEAD refs/tags/wails-v0.2.0
+git push origin HEAD refs/tags/v0.2.0
 ```
 
 The changelog comes from [Conventional Commits](https://www.conventionalcommits.org) through [git-cliff](https://git-cliff.org).
