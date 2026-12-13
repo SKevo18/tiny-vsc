@@ -1,4 +1,3 @@
-import { invoke } from '@tauri-apps/api/core';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
@@ -7,9 +6,10 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { type ITerminalOptions, Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { type Accessor, createSignal } from 'solid-js';
+import { copyToClipboard } from '../../lib/clipboard';
 import { setContext } from '../../lib/context';
 import { errorMessage } from '../../lib/format';
-import { call, isTauri, on } from '../../lib/rpc';
+import { call, isDesktop, on, windowCommand } from '../../lib/rpc';
 import { setting } from '../../lib/settings';
 import { CommandMarks } from './commandMarks';
 import { terminalOptions } from './config';
@@ -149,11 +149,11 @@ export class TerminalInstance {
      * shell knows whether it is. A terminal that keeps ringing tells it once a second at most.
      */
     #ring() {
-        if (!isTauri) return;
+        if (!isDesktop) return;
         const now = performance.now();
         if (now - this.#rangAt < 1000) return;
         this.#rangAt = now;
-        invoke('ring_bell', { terminal: this.key }).catch((err: unknown) => console.debug('cannot badge the Dock icon', err));
+        windowCommand('ring_bell', { terminal: this.key }).catch((err: unknown) => console.debug('cannot badge the Dock icon', err));
     }
 
     #loadRenderer() {
@@ -379,7 +379,7 @@ export class TerminalInstance {
 
     async copySelection(): Promise<void> {
         const text = this.term.getSelection();
-        if (text) await navigator.clipboard.writeText(text);
+        if (text) await copyToClipboard(text);
     }
 
     async #kill() {

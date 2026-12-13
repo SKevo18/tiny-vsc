@@ -1,6 +1,7 @@
 import { createMemo, createResource, For, Show } from 'solid-js';
 import { type ChangedFile, type CommitDetails as Details, commitDetails, type RefName } from '@ext/git/src/api';
 import { openFile } from '@/editor/editors';
+import { copyToClipboard } from '@/lib/clipboard';
 import { formatDate, fromNow, pluralize } from '@/lib/format';
 import { basename, dirname, join } from '@/lib/paths';
 import { showContextMenu } from '@/workbench/contextmenu';
@@ -41,7 +42,7 @@ function FileRow(props: { root: string; details: Details; file: ChangedFile }) {
             { label: 'Open Changes', run: open },
             { label: 'Open File', disabled: props.file.status === 'D', run: () => openFile(join(props.root, ...props.file.path.split('/'))) },
             { separator: true },
-            { label: 'Copy Relative Path', run: () => navigator.clipboard.writeText(props.file.path) },
+            { label: 'Copy Relative Path', run: () => copyToClipboard(props.file.path) },
         ]);
     return (
         <div class="list-row commit-file" onClick={open} onContextMenu={menu} title={props.file.origPath ? `${props.file.path} (renamed from ${props.file.origPath})` : props.file.path}>
@@ -139,7 +140,7 @@ export function CommitDetailsPane(props: {
                 <Toolbar
                     actions={[
                         { icon: 'git-compare', title: 'Compare with Working Tree', run: () => void compareWithWorkingTree(props.root, props.hash) },
-                        { icon: 'copy', title: 'Copy Commit Hash', run: () => void navigator.clipboard.writeText(props.hash) },
+                        { icon: 'copy', title: 'Copy Commit Hash', run: () => void copyToClipboard(props.hash) },
                         { icon: 'close', title: 'Close', run: () => props.onClose() },
                     ]}
                 />

@@ -22,6 +22,7 @@
 }
 
 .titlebar-drag {
+    --wails-draggable: drag;
     height: 100%;
     flex: 1;
     display: flex;
@@ -54,6 +55,10 @@
 
 .command-center:hover {
     background: var(--vscode-commandCenter-activeBackground, #FFFFFF14);
+}
+
+.layout-controls {
+    --wails-draggable: no-drag;
 }
 
 .layout-controls .action-button {

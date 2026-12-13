@@ -1,3 +1,4 @@
+import { copyToClipboard } from '@/lib/clipboard';
 import { type Command, registerCommands } from '@/lib/commands';
 import { notify } from '@/workbench/notifications';
 import { showQuickPick } from '@/workbench/quickinput';
@@ -64,7 +65,7 @@ async function copyPullRequestLink(url?: string): Promise<void> {
         notify.warn('The current branch has no pull request.');
         return;
     }
-    await navigator.clipboard.writeText(link);
+    await copyToClipboard(link);
     notify.info('Copied pull request link.');
 }
 

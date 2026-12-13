@@ -1,6 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
-import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import type * as Wails from '@wailsio/runtime';
 import { recordCall } from './perf';
 
 export class RpcError extends Error {
@@ -13,12 +11,35 @@ export class RpcError extends Error {
     }
 }
 
-/** True inside the desktop app. A plain browser talks to the tiny-vsc-web bridge instead. */
-export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+declare global {
+    interface Window {
+        __TINY_VSC_INIT__?: { label: string; folder?: string | null; openFiles?: boolean; webviewBase: string };
+    }
+}
+
+export const launch = typeof window === 'undefined' || window.top !== window ? undefined : window.__TINY_VSC_INIT__;
+export const isDesktop = launch !== undefined;
 
 type Listener = (payload: unknown) => void;
 const listeners = new Map<string, Set<Listener>>();
-const subscribedTopics = new Set<string>();
+let runtime: typeof Wails | undefined;
+
+// Modules may subscribe or issue RPCs during evaluation. Bind those topics before letting any call through.
+export const desktopReady = isDesktop
+    ? import('@wailsio/runtime').then((wails) => {
+          runtime = wails;
+          for (const topic of listeners.keys()) subscribe(topic);
+      })
+    : undefined;
+
+export function desktop() {
+    if (!runtime) throw new Error('Desktop runtime is not ready');
+    return runtime;
+}
+
+function subscribe(topic: string) {
+    desktop().Events.On(topic, (event) => dispatch(topic, event.data));
+}
 
 function dispatch(topic: string, payload: unknown) {
     const set = listeners.get(topic);
@@ -41,25 +62,34 @@ function toRpcError(err: unknown): RpcError {
     return new RpcError('failed', String(err), { cause: err });
 }
 
-/** Bridge address and token for browser mode, taken from the URL once and kept for the tab's lifetime. */
-function bridgeConfig(): { url: string; token: string } {
-    if (typeof location === 'undefined' || typeof sessionStorage === 'undefined') return { url: '', token: '' };
+/** The browser bridge and its separate socket and webview credentials persist across workspace reloads. */
+function bridgeConfig() {
+    if (isDesktop || typeof location === 'undefined' || typeof sessionStorage === 'undefined') return { url: '', token: '', views: '' };
     const query = new URLSearchParams(location.search);
-    for (const key of ['bridge', 'token']) {
+    for (const key of ['bridge', 'token', 'views']) {
         const value = query.get(key);
         if (value) sessionStorage.setItem(`tiny-vsc.${key}`, value);
     }
-    return { url: sessionStorage.getItem('tiny-vsc.bridge') ?? 'http://127.0.0.1:7071', token: sessionStorage.getItem('tiny-vsc.token') ?? '' };
+    return {
+        url: sessionStorage.getItem('tiny-vsc.bridge') ?? 'http://127.0.0.1:7071',
+        token: sessionStorage.getItem('tiny-vsc.token') ?? '',
+        views: sessionStorage.getItem('tiny-vsc.views') ?? '',
+    };
 }
 
-const { url: bridgeUrl, token: bridgeToken } = bridgeConfig();
+const { url: bridgeUrl, token: bridgeToken, views } = bridgeConfig();
 
-/** The tiny-vsc-web bridge's address and token in browser mode, for URLs the browser loads from it directly. */
-export function bridgeAddress(): { url: string; token: string } {
-    return { url: bridgeUrl, token: bridgeToken };
+/** Never give a webview the socket credential that grants access to the editor. */
+export function bridgeAddress(): { url: string; views: string } {
+    return { url: bridgeUrl, views };
 }
 
-type SocketMessage = { id: number; ok?: unknown; err?: { code: string; message: string } } | { topic: string; payload: unknown };
+interface Reply<T> {
+    ok?: T;
+    err?: { code: string; message: string };
+}
+
+type SocketMessage = ({ id: number } & Reply<unknown>) | { topic: string; payload: unknown };
 
 interface PendingCall {
     resolve: (value: unknown) => void;
@@ -92,7 +122,7 @@ function bridgeSocket(): Promise<WebSocket> {
             reject(new RpcError('bridge', 'cannot connect to the tiny-vsc-web bridge'));
             for (const pending of pendingCalls.values()) pending.reject(new RpcError('bridge', 'the connection to the tiny-vsc-web bridge closed'));
             pendingCalls.clear();
-            if (subscribedTopics.size > 0) setTimeout(reconnect, 1000);
+            if (listeners.size > 0) setTimeout(reconnect, 1000);
         };
     });
     return socket;
@@ -115,11 +145,23 @@ async function webCall<T>(method: string, params: unknown): Promise<T> {
     return (await reply) as T;
 }
 
+async function desktopCall<T>(binding: 'main.Editor.Call' | 'main.Editor.Window', method: string, params: object): Promise<T> {
+    if (!runtime) await desktopReady;
+    const reply: Reply<T> = await desktop().Call.ByName(binding, method, params);
+    if (reply.err) throw new RpcError(reply.err.code, reply.err.message);
+    return reply.ok as T;
+}
+
+/** Calls the desktop shell in the context of the calling window. */
+export function windowCommand<T = void>(command: string, params: object = {}): Promise<T> {
+    return desktopCall<T>('main.Editor.Window', command, params);
+}
+
 /** Calls a core method such as `fs.readDir`. Rejects with an {@link RpcError}. */
 export async function call<T = unknown>(method: string, params: object = {}): Promise<T> {
     const started = performance.now();
     try {
-        return isTauri ? await invoke<T>('rpc', { method, params }) : await webCall<T>(method, params);
+        return isDesktop ? await desktopCall<T>('main.Editor.Call', method, params) : await webCall<T>(method, params);
     } catch (err) {
         throw toRpcError(err);
     } finally {
@@ -133,30 +175,16 @@ export function on<T>(topic: string, listener: (payload: T) => void): () => void
     if (!set) {
         set = new Set();
         listeners.set(topic, set);
+        if (runtime) subscribe(topic);
+        else if (!isDesktop) reconnect();
     }
     // The core is the only producer of each topic, so the payload type is part of the topic contract.
     const untyped = listener as Listener;
     set.add(untyped);
-    if (!subscribedTopics.has(topic)) {
-        subscribedTopics.add(topic);
-        if (isTauri) {
-            // Tauri event names allow no dots, so the shell sends `fs.changed` as `fs:changed`.
-            listen(topic.replaceAll('.', ':'), (event) => dispatch(topic, event.payload)).catch((err: unknown) => console.error(`cannot listen to ${topic}`, err));
-        } else {
-            reconnect();
-        }
-    }
     return () => set.delete(untyped);
 }
 
-/**
- * Subscribes to an event the shell sends to this window alone, like a command from the native menu. Tauri hands an
- * event sent to one window to every listener that listens app-wide, so these listen on the window. Only the desktop
- * app sends them.
- */
+/** Only the desktop shell targets events, such as native menu commands, at a particular window. */
 export function onWindowEvent<T>(name: string, listener: (payload: T) => void): void {
-    if (!isTauri) return;
-    getCurrentWebviewWindow()
-        .listen<T>(name, (event) => listener(event.payload))
-        .catch((err: unknown) => console.error(`cannot listen to ${name}`, err));
+    if (isDesktop) on(name, listener);
 }

@@ -4,82 +4,90 @@ set windows-shell := ["pwsh.exe", "-NoLogo", "-Command"]
 default:
     @just --list --unsorted
 
-# Install frontend dependencies and fetch Rust crates
-setup:
-    bun install
-    cargo fetch
+# Install frontend dependencies and download Go modules
+setup: _deps
+    go mod download
 
-# Run the desktop app with hot reload. Pass a folder to open it: just dev ~/code/project
-dev folder="":
+_deps:
     bun install --frozen-lockfile
-    bunx tauri dev {{ if folder != "" { "-- -- " + quote(folder) } else { "" } }}
 
-# Run the UI in a regular browser against the Rust core (UI work and automated testing)
-web:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export TINY_VSC_WEB_TOKEN="${TINY_VSC_WEB_TOKEN:-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')}"
-    cargo build -p tiny-vsc-web
-    ./target/debug/tiny-vsc-web &
-    bridge=$!
-    trap 'kill $bridge 2>/dev/null' EXIT
-    echo "Open http://localhost:1420/?token=$TINY_VSC_WEB_TOKEN"
-    bun run dev:vite
+# Go's embed directive needs a nonempty dist even when Wails proxies Vite.
+_assets: _deps
+    @bun -e 'if (!(await Bun.file("dist/index.html").exists())) await Bun.$`bun run build:vite`'
 
-# Build release bundles for this platform (dmg/app, deb/rpm/AppImage, msi/nsis)
-build *args:
-    bun install --frozen-lockfile
-    bunx tauri build {{args}}
+# Run Wails with Vite hot reload. Pass a folder to open it: just dev ~/code/project
+dev folder="": _assets
+    bun scripts/dev.ts desktop {{quote(folder)}}
 
-# Build a universal macOS bundle (Apple Silicon and Intel)
-build-mac-universal:
-    rustup target add aarch64-apple-darwin x86_64-apple-darwin
-    bunx tauri build --target universal-apple-darwin
+# Run Vite and the Go browser bridge, which prints the authenticated URL
+web: _deps
+    bun scripts/dev.ts web
 
-# Fast static checks: Rust compile and TypeScript types
-check:
-    cargo check --workspace --all-targets
-    bunx tsc --noEmit -p tsconfig.json
+_frontend: _deps
+    bun run build:vite
 
-# Clippy with warnings as errors and formatting checks
-lint:
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo fmt --all --check
+# Build a signed local .app on macOS, or native Linux/Windows packages in bin/release
+build: _frontend
+    bun scripts/build.ts
 
-# Format Rust code
+# Build the universal .app, .app.tar.gz and .dmg for Apple Silicon and Intel
+[macos]
+build-mac-universal: _frontend
+    bun scripts/build.ts --universal
+
+# Compile Go packages and type-check the frontend
+check: _assets
+    go build ./...
+    bun run typecheck
+
+# Vet Go packages and check formatting
+lint: _assets
+    go vet ./...
+    @bun -e 'const files = await Bun.$`gofmt -l *.go cmd internal`.text(); if (files) { console.error(files); process.exitCode = 1; }'
+
+# Format Go code
 fmt:
-    cargo fmt --all
+    go fmt ./...
 
-# Run the Rust and TypeScript tests
-test:
-    cargo test --workspace
-    bun test src extensions
+# Run the Go and TypeScript tests
+test: _assets
+    go test ./...
+    bun run test
 
-# Regenerate the app icons from assets/logo.svg
+# Regenerate desktop icons from assets/logo.svg (requires librsvg)
 icons:
-    bunx tauri icon assets/logo.svg -o src-tauri/icons
-    rm -rf src-tauri/icons/android src-tauri/icons/ios
+    rsvg-convert -w 512 -h 512 -o build/icons/icon.png assets/logo.svg
+    rsvg-convert -w 256 -h 256 -o build/icons/128x128@2x.png assets/logo.svg
+    rsvg-convert -w 128 -h 128 -o build/icons/128x128.png assets/logo.svg
+    rsvg-convert -w 64 -h 64 -o build/icons/64x64.png assets/logo.svg
+    rsvg-convert -w 32 -h 32 -o build/icons/32x32.png assets/logo.svg
+    go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0 generate icons -input build/icons/icon.png -macfilename build/icons/icon.icns -windowsfilename build/icons/icon.ico
 
 # Regenerate CHANGELOG.md from conventional commits (needs git-cliff)
 changelog:
     git cliff --output CHANGELOG.md
 
-# Bump the version, update the changelog, commit and tag. Push the tag to publish a release.
+# Bump package.json, update the changelog, commit and tag an experimental prerelease
 release version:
     #!/usr/bin/env bash
     set -euo pipefail
-    version="{{version}}"
+    version={{quote(version)}}
+    version="${version#wails-}"
     version="${version#v}"
+    tag="wails-v$version"
     if [ -n "$(git status --porcelain)" ]; then echo "working tree is not clean" >&2; exit 1; fi
+    if git show-ref --verify --quiet "refs/tags/$tag"; then echo "$tag already exists" >&2; exit 1; fi
     bun scripts/bump-version.ts "$version"
-    cargo update --workspace --quiet
-    if command -v git-cliff >/dev/null; then git cliff --unreleased --tag "v$version" --prepend CHANGELOG.md; else echo "git-cliff not installed, CHANGELOG.md unchanged"; fi
-    git add Cargo.toml Cargo.lock package.json CHANGELOG.md
-    git commit --message "chore(release): v$version"
-    git tag --annotate "v$version" --message "v$version"
-    echo "Tagged v$version. Publish with: git push --follow-tags"
+    if command -v git-cliff >/dev/null; then
+        git cliff --unreleased --tag "$tag" --prepend CHANGELOG.md
+    else
+        echo "git-cliff not installed, CHANGELOG.md unchanged"
+    fi
+    git add package.json CHANGELOG.md
+    git commit --message "chore(release): $tag"
+    git tag --annotate "$tag" --message "$tag"
+    echo "Tagged $tag. Publish with: git push origin HEAD refs/tags/$tag"
 
-# Remove build output
+# Remove generated files without clearing shared Go caches or touching installed apps
 clean:
-    cargo clean
-    rm -rf dist node_modules/.vite
+    bun -e 'await Bun.$`rm -rf bin dist node_modules/.vite`'

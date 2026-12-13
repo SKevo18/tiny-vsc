@@ -34,7 +34,7 @@ export function optionsDto(extension: ExtensionInfo, options: WebviewOptions): W
     return { enableScripts, enableForms: options.enableForms ?? enableScripts, enableCommandUris: Array.isArray(commands) ? [...commands] : commands === true, roots };
 }
 
-/** The URI the window serves a webview's HTML and files under, set by the window as `tiny-vsc-webview://localhost` or the web bridge route. */
+/** The URI the shell or browser bridge serves webview HTML and files under. */
 function resourceRoot(): Uri {
     return Uri.parse(initData().webviewRoot);
 }

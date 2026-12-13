@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from 'solid-js';
+import { copyToClipboard } from '@/lib/clipboard';
 import { basename } from '@/lib/paths';
 import { showContextMenu } from '@/workbench/contextmenu';
 import { notify } from '@/workbench/notifications';
@@ -34,7 +35,7 @@ function FrameRow(props: { session: DebugSession; thread: ThreadInfo; frame: Sta
             onClick={() => focusFrame(props.session, props.thread.id, props.frame.id, true)}
             onContextMenu={(e) =>
                 showContextMenu(e, [
-                    { label: 'Copy Call Stack', run: () => navigator.clipboard.writeText(props.thread.frames.map((f) => `${f.name} (${f.source?.path ?? ''}:${f.line})`).join('\n')) },
+                    { label: 'Copy Call Stack', run: () => copyToClipboard(props.thread.frames.map((f) => `${f.name} (${f.source?.path ?? ''}:${f.line})`).join('\n')) },
                     { label: 'Restart Frame', disabled: !props.session.capabilities().supportsRestartFrame, run: () => props.session.request('restartFrame', { frameId: props.frame.id }).catch((err: unknown) => notify.error(err)) },
                 ])
             }

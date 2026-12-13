@@ -27,7 +27,7 @@ import { installFocusTracking } from './lib/context';
 import { errorMessage } from './lib/format';
 import { installKeybindings } from './lib/keybindings';
 import { loadAppInfo } from './lib/platform';
-import { onWindowEvent } from './lib/rpc';
+import { desktopReady, isDesktop, onWindowEvent, windowCommand } from './lib/rpc';
 import { saveState } from './lib/storage';
 import { finishStartup, mark } from './lib/perf';
 import { loadUserConfig, setting } from './lib/settings';
@@ -85,6 +85,7 @@ async function boot() {
     mark('scripts');
     installDropGuard();
     installIconFont();
+    if (isDesktop) await windowCommand('ready');
     await loadAppInfo();
     await loadUserConfig();
     mark('settings');
@@ -116,8 +117,6 @@ async function boot() {
     mark('layout');
     watchSettings();
     installAutoSaveOnBlur();
-    installLifecycle();
-    onWindowEvent<string>('menu', (command) => void executeCommand(command));
     const app = document.getElementById('app');
     if (!app) throw new Error('missing #app element');
     render(() => <Workbench />, app);
@@ -129,7 +128,10 @@ async function boot() {
     saveState('perf.lastBoot', finishStartup());
 }
 
-boot().catch((err: unknown) => {
+installLifecycle();
+const startup = Promise.resolve(desktopReady).then(boot);
+onWindowEvent<string>('menu', (command) => void startup.then(() => executeCommand(command)));
+startup.catch((err: unknown) => {
     console.error(err);
     document.body.textContent = `Tiny VSC failed to start: ${errorMessage(err)}`;
 });

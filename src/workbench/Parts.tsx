@@ -1,9 +1,8 @@
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { createSignal, For, onCleanup, Show } from 'solid-js';
 import { executeCommand } from '../lib/commands';
 import { pendingChord } from '../lib/keybindings';
 import { isMac } from '../lib/platform';
-import { isTauri } from '../lib/rpc';
+import { desktop, isDesktop } from '../lib/rpc';
 import { workspace } from '../workspace';
 import { layout, panelPosition, sidebarOnRight, toggleAuxiliaryBar, togglePanel, toggleSidebar } from './layout';
 import { dismiss, type Notification, runningProgress, toasts } from './notifications';
@@ -36,21 +35,20 @@ function MenuBar() {
 }
 
 function WindowControls() {
-    const win = getCurrentWindow();
+    const { Events, Window: win } = desktop();
     const [maximized, setMaximized] = createSignal(false);
-    const sync = () => void win.isMaximized().then(setMaximized);
+    const sync = () => void win.IsMaximised().then(setMaximized);
     sync();
-    const unlisten = win.onResized(sync);
-    onCleanup(() => void unlisten.then((stop) => stop()));
+    onCleanup(Events.On(Events.Types.Common.WindowDidResize, sync));
     return (
         <div class="window-controls">
-            <button type="button" title="Minimize" onClick={() => void win.minimize()}>
+            <button type="button" title="Minimize" onClick={() => void win.Minimise()}>
                 <Codicon name="chrome-minimize" />
             </button>
-            <button type="button" title={maximized() ? 'Restore' : 'Maximize'} onClick={() => void win.toggleMaximize()}>
+            <button type="button" title={maximized() ? 'Restore' : 'Maximize'} onClick={() => void win.ToggleMaximise()}>
                 <Codicon name={maximized() ? 'chrome-restore' : 'chrome-maximize'} />
             </button>
-            <button type="button" class="close" title="Close" onClick={() => void win.close()}>
+            <button type="button" class="close" title="Close" onClick={() => void win.Close()}>
                 <Codicon name="chrome-close" />
             </button>
         </div>
@@ -70,16 +68,13 @@ function layoutControls(): ToolbarAction[] {
 
 export function TitleBar() {
     const title = () => workspace()?.name ?? 'Tiny VSC';
-    const customChrome = isTauri && !isMac;
+    const customChrome = isDesktop && !isMac;
     return (
         <div
             class="titlebar"
-            classList={{ mac: isMac && isTauri, custom: customChrome }}
-            onMouseDown={(e) => {
-                if (isTauri && e.button === 0 && (e.target as Element).closest('.titlebar-drag')) void getCurrentWindow().startDragging();
-            }}
+            classList={{ mac: isMac && isDesktop, custom: customChrome }}
             onDblClick={(e) => {
-                if (isTauri && (e.target as Element).closest('.titlebar-drag')) void getCurrentWindow().toggleMaximize();
+                if (customChrome && (e.target as Element).matches('.titlebar-drag')) void desktop().Window.ToggleMaximise();
             }}
         >
             <Show when={!isMac}>

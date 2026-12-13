@@ -1,4 +1,5 @@
 import { type JSX, Show } from 'solid-js';
+import { copyToClipboard } from '@/lib/clipboard';
 import { executeCommand } from '@/lib/commands';
 import { showContextMenu } from '@/workbench/contextmenu';
 import { Codicon } from '@/workbench/ui';
@@ -64,7 +65,7 @@ function pullMenu(event: MouseEvent, ref: RepoRef, pr: PullItem) {
     showContextMenu(event, [
         { label: 'Open Pull Request', run: () => executeCommand('github.openPullRequest', ref.owner, ref.repo, pr.number) },
         { label: 'Open on GitHub', run: () => openExternal(pr.html_url) },
-        { label: 'Copy Pull Request Link', run: () => navigator.clipboard.writeText(pr.html_url) },
+        { label: 'Copy Pull Request Link', run: () => copyToClipboard(pr.html_url) },
         { separator: true },
         { label: 'Checkout Pull Request', run: () => executeCommand('github.checkoutPullRequest', ref.owner, ref.repo, pr.number) },
     ]);
@@ -105,7 +106,7 @@ export function IssueRow(props: { issue: IssueItem; depth: number }) {
             onContextMenu={(e) =>
                 showContextMenu(e, [
                     { label: 'Open Issue on GitHub', run: () => openExternal(props.issue.html_url) },
-                    { label: 'Copy Issue Link', run: () => navigator.clipboard.writeText(props.issue.html_url) },
+                    { label: 'Copy Issue Link', run: () => copyToClipboard(props.issue.html_url) },
                 ])
             }
         />
@@ -127,7 +128,7 @@ export function RunRow(props: { repo: RepoRef; run: WorkflowRun; depth: number }
                 showContextMenu(e, [
                     { label: 'Open Run', run: () => executeCommand('github.openRun', props.repo.owner, props.repo.repo, props.run.id) },
                     { label: 'Open on GitHub', run: () => openExternal(props.run.html_url) },
-                    { label: 'Copy Run Link', run: () => navigator.clipboard.writeText(props.run.html_url) },
+                    { label: 'Copy Run Link', run: () => copyToClipboard(props.run.html_url) },
                 ])
             }
         />

@@ -1,5 +1,6 @@
 import { untrack } from 'solid-js';
 import { activeCodeEditor } from '../../editor/editors';
+import { readClipboard } from '../../lib/clipboard';
 import { type Command, registerCommands } from '../../lib/commands';
 import { getContext } from '../../lib/context';
 import { DEFAULT_KEYBINDINGS, type KeybindingRule } from '../../lib/keybindings-defaults';
@@ -43,7 +44,7 @@ function focusFind(terminal: TerminalInstance) {
 }
 
 async function paste(terminal: TerminalInstance) {
-    const text = await navigator.clipboard.readText();
+    const text = await readClipboard();
     if (text) terminal.term.paste(text);
     terminal.focus();
 }

@@ -66,15 +66,15 @@ function prependToHead(html: string, content: string): string {
 }
 
 /** The document an iframe loads, the extension's HTML with the `acquireVsCodeApi` shim, the theme and the default styles. */
-export function webviewDocument(html: string, id: string, state: unknown, scripts: boolean): string {
+export function webviewDocument(html: string, handshake: string | undefined, state: unknown): string {
     const theme = webviewTheme();
     const vars = Object.entries(theme.vars)
         .map(([name, value]) => `${name}: ${value};`)
         .join(' ');
     const scheme = theme.kind === 'vscode-light' || theme.kind === 'vscode-high-contrast-light' ? 'light' : 'dark';
     let injected = `<style id="_defaultStyles">html { ${vars} color-scheme: ${scheme}; }${DEFAULT_STYLES}</style>`;
-    if (scripts) {
-        const config = escapeAttribute(JSON.stringify({ id, state, theme, isMac }));
+    if (handshake) {
+        const config = escapeAttribute(JSON.stringify({ id: handshake, state, theme, isMac }));
         injected = `<script id="_vscodeApiScript" data-config="${config}">${shimSource}</script>${injected}`;
     }
     return prependToHead(html, injected);

@@ -1,9 +1,8 @@
-import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
-import { readText } from '@tauri-apps/plugin-clipboard-manager';
 import { createSignal } from 'solid-js';
 import { clearOutput, showOutput } from '../../../contrib/output';
-import { copyToClipboard } from '../../../lib/clipboard';
-import { call, isTauri } from '../../../lib/rpc';
+import { copyToClipboard, readClipboard } from '../../../lib/clipboard';
+import { type FileDialogOptions, nativeFileDialog } from '../../../lib/fileDialogs';
+import { call, isDesktop } from '../../../lib/rpc';
 import { showDialog } from '../../../workbench/dialog';
 import { notify, withProgress } from '../../../workbench/notifications';
 import { closeQuickInput, filterItems, type QuickPickItem, showInputBox, showQuickPick, showQuickPickMany } from '../../../workbench/quickinput';
@@ -205,16 +204,8 @@ function installStatus(connection: HostConnection) {
     });
 }
 
-async function fileDialog(kind: 'open' | 'save', options: { defaultUri?: string; canSelectFolders?: boolean; canSelectMany?: boolean; title?: string; openLabel?: string }): Promise<string[] | null> {
-    if (isTauri) {
-        if (kind === 'save') {
-            const path = await saveDialog({ defaultPath: options.defaultUri, title: options.title });
-            return path ? [path] : null;
-        }
-        const picked = await openDialog({ directory: options.canSelectFolders === true, multiple: options.canSelectMany === true, defaultPath: options.defaultUri, title: options.title });
-        if (!picked) return null;
-        return Array.isArray(picked) ? picked : [picked];
-    }
+async function fileDialog(kind: 'open' | 'save', options: FileDialogOptions): Promise<string[] | null> {
+    if (isDesktop) return nativeFileDialog(kind, options);
     const path = await showInputBox({ title: options.title ?? (kind === 'save' ? 'Save As' : 'Open'), prompt: 'Enter an absolute path', value: options.defaultUri });
     return path ? [path] : null;
 }
@@ -224,7 +215,7 @@ function installMisc(connection: HostConnection) {
     connection.rpc.handle('$outputClear', (name: string) => clearOutput(name));
     connection.rpc.handle('$outputShow', (name: string) => showOutput(name));
     connection.rpc.handle('$showFileDialog', fileDialog);
-    connection.rpc.handle('$clipboardRead', () => (isTauri ? readText() : navigator.clipboard.readText()));
+    connection.rpc.handle('$clipboardRead', readClipboard);
     connection.rpc.handle('$clipboardWrite', (text: string) => copyToClipboard(text));
     connection.rpc.handle('$openExternal', async (target: string) => {
         await call('fs.openExternal', { target });

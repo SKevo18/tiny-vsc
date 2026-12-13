@@ -1,6 +1,7 @@
 import { type ChangedFile, type Commit, configGet, GitError, git, gitRaw, mergeDiffStats, type RefName, remotes } from '@ext/git/src/api';
 import { reportGitError } from '@ext/git/src/repository';
 import { type DiffSide, diffInput, openEditor } from '@/editor/editors';
+import { copyToClipboard } from '@/lib/clipboard';
 import { executeCommand } from '@/lib/commands';
 import { basename, join } from '@/lib/paths';
 import { type MenuItem, showContextMenu } from '@/workbench/contextmenu';
@@ -13,10 +14,6 @@ import { findRepository, runGitCommand, shortHash } from './git';
 import { UNCOMMITTED } from './model';
 
 const validRefName = (value: string) => (!value.trim() ? 'Enter a name' : /[\s~^:?*[\\]|\.\.|@\{|\/$|\.lock$|^-/.test(value) ? 'Not a valid git ref name' : undefined);
-
-function copy(text: string): void {
-    void navigator.clipboard.writeText(text);
-}
 
 async function localBranchExists(root: string, name: string): Promise<boolean> {
     return (await gitRaw(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])).code === 0;
@@ -202,8 +199,8 @@ export function showCommitMenu(event: MouseEvent, root: string, commit: Commit):
         { separator: true },
         { label: 'Compare with Working Tree', run: () => compareWithWorkingTree(root, hash) },
         { separator: true },
-        { label: 'Copy Commit Hash', run: () => copy(hash) },
-        { label: 'Copy Subject', run: () => copy(commit.subject) },
+        { label: 'Copy Commit Hash', run: () => copyToClipboard(hash) },
+        { label: 'Copy Subject', run: () => copyToClipboard(commit.subject) },
     ];
     showContextMenu(event, items);
 }
@@ -226,7 +223,7 @@ function branchMenuItems(root: string, ref: RefName, branch: BranchRef | undefin
         ...(contributed.length ? [{ separator: true }] : []),
         ...contributed,
         { separator: true },
-        { label: 'Copy Branch Name', run: () => copy(ref.name) },
+        { label: 'Copy Branch Name', run: () => copyToClipboard(ref.name) },
     ];
 }
 
@@ -245,7 +242,7 @@ export function showRefMenu(event: MouseEvent, root: string, ref: RefName, branc
             { label: 'Push Tag', run: () => pushTag(root, ref.name) },
             { label: 'Delete Tag...', run: () => deleteTag(root, ref.name) },
             { separator: true },
-            { label: 'Copy Tag Name', run: () => copy(ref.name) },
+            { label: 'Copy Tag Name', run: () => copyToClipboard(ref.name) },
         ]);
     }
     if (ref.kind === 'stash') {

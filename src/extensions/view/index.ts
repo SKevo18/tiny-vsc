@@ -1,10 +1,10 @@
 import './extensions.css';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { registerPage } from '../../editor/pages';
 import { registerCommands } from '../../lib/commands';
+import { nativeFileDialog } from '../../lib/fileDialogs';
 import { errorMessage, pluralize } from '../../lib/format';
 import { registerDefaultKeybindings } from '../../lib/keybindings';
-import { isTauri } from '../../lib/rpc';
+import { isDesktop } from '../../lib/rpc';
 import { showSidebarView } from '../../workbench/layout';
 import { notify, withProgress } from '../../workbench/notifications';
 import { showInputBox, showQuickPickMany } from '../../workbench/quickinput';
@@ -38,9 +38,8 @@ async function installExtension(id?: unknown) {
 }
 
 async function pickVsix(): Promise<string | undefined> {
-    if (isTauri) {
-        const picked = await openDialog({ multiple: false, title: 'Install from VSIX', filters: [{ name: 'VS Code Extension', extensions: ['vsix'] }] });
-        return typeof picked === 'string' ? picked : undefined;
+    if (isDesktop) {
+        return (await nativeFileDialog('open', { title: 'Install from VSIX', filters: { 'VS Code Extension': ['vsix'] } }))?.[0];
     }
     return showInputBox({ prompt: 'Path of a .vsix file', placeholder: '/path/to/extension.vsix' });
 }

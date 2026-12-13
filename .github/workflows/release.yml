@@ -1,123 +1,99 @@
-name: Release
+name: Wails prerelease
 
 on:
   push:
-    tags: ['v*']
+    tags: ['wails-v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build a release for, like v0.1.0
+        description: Existing Wails tag to build, e.g. wails-v0.2.0
         required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: wails-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  draft:
-    name: Draft release with changelog
-    runs-on: ubuntu-latest
+  prepare:
+    name: Check prerelease tag and collect release notes
+    runs-on: ubuntu-24.04
     outputs:
-      release_id: ${{ steps.release.outputs.id }}
+      revision: ${{ steps.version.outputs.revision }}
+      notes: ${{ steps.cliff.outputs.content }}
     steps:
+      - name: Refuse non-Wails tags, including on manual runs
+        run: '[[ "$TAG" =~ ^wails-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$ ]]'
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.TAG }}
           fetch-depth: 0
-          ref: ${{ env.TAG }}
-
-      - name: Generate changelog for this tag
+          persist-credentials: false
+      - name: Check the embedded version
+        id: version
+        run: |
+          test "$TAG" = "wails-v$(jq -r .version package.json)"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Generate the changelog for this tag
         id: cliff
         uses: orhun/git-cliff-action@v4
         with:
           config: cliff.toml
           args: --latest --strip header
 
-      - name: Create draft release
-        id: release
+  build:
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+
+  publish:
+    name: Publish the experimental builds
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: bundles-*
+          merge-multiple: true
+          path: release
+      - name: Upload all nine bundles to a draft
+        id: draft
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
-          name: Tiny VSC ${{ env.TAG }}
-          body: ${{ steps.cliff.outputs.content }}
+          name: Tiny VSC Wails ${{ env.TAG }}
+          body: ${{ needs.prepare.outputs.notes }}
           draft: true
-          prerelease: ${{ contains(env.TAG, '-') }}
-
-  build:
-    name: Build ${{ matrix.name }}
-    needs: draft
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macOS (universal)
-            runner: macos-latest
-            args: --target universal-apple-darwin
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-          - name: Linux x64
-            runner: ubuntu-22.04
-            args: ''
-            rust-targets: ''
-          - name: Linux arm64
-            runner: ubuntu-22.04-arm
-            args: ''
-            rust-targets: ''
-          - name: Windows x64
-            runner: windows-latest
-            args: ''
-            rust-targets: ''
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.TAG }}
-
-      - name: Install Linux build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-
-      - uses: oven-sh/setup-bun@v2
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust-targets }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.runner }}-${{ matrix.args }}
-
-      - name: Install frontend dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build and upload bundles
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          releaseId: ${{ needs.draft.outputs.release_id }}
-          tauriScript: bunx tauri
-          args: ${{ matrix.args }}
-          retryAttempts: 1
-
-  publish:
-    name: Publish release
-    needs: [draft, build]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Mark the release as published
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: |
+            release/*-macos-universal.app.tar.gz
+            release/*-macos-universal.dmg
+            release/*-linux-x64.AppImage
+            release/*-linux-x64.deb
+            release/*-linux-x64.rpm
+            release/*-linux-arm64.AppImage
+            release/*-linux-arm64.deb
+            release/*-linux-arm64.rpm
+            release/*-windows-x64-setup.exe
+      - name: Publish as a prerelease only
         uses: actions/github-script@v9
         with:
           script: |
             await github.rest.repos.updateRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: Number('${{ needs.draft.outputs.release_id }}'),
+              ...context.repo,
+              release_id: Number('${{ steps.draft.outputs.id }}'),
               draft: false,
+              prerelease: true,
+              make_latest: 'false',
             });

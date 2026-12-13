@@ -1,5 +1,6 @@
 import { createMemo, createRoot } from 'solid-js';
 import { activeCodeEditor } from '@/editor/editors';
+import { copyToClipboard } from '@/lib/clipboard';
 import { executeCommand } from '@/lib/commands';
 import { showQuickPick } from '@/workbench/quickinput';
 import { registerStatusItem } from '@/workbench/statusbar';
@@ -19,7 +20,7 @@ async function offerInstall(server: string, install: string) {
         ],
     });
     if (picked?.icon === 'terminal') await executeCommand('workbench.action.terminal.new', { command: install, name: `Install ${server}` });
-    else if (picked?.icon === 'copy') await navigator.clipboard.writeText(install);
+    else if (picked?.icon === 'copy') await copyToClipboard(install);
 }
 
 /** The language status item. It shows the server state for the active editor, its progress, or a hint for a missing server. */

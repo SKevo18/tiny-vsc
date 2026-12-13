@@ -1,9 +1,8 @@
-import { invoke } from '@tauri-apps/api/core';
 import { openFile } from '../editor/editors';
 import { errorMessage } from '../lib/format';
 import { basename, filePathsFromUriList } from '../lib/paths';
 import { isMac } from '../lib/platform';
-import { call, isTauri, onWindowEvent } from '../lib/rpc';
+import { call, isDesktop, onWindowEvent, windowCommand } from '../lib/rpc';
 import { openFolderInNewWindow } from '../workspace';
 import { notify } from './notifications';
 
@@ -33,8 +32,8 @@ export function acceptFiles(event: DragEvent): boolean {
  */
 export function droppedPaths(event: DragEvent): Promise<string[]> {
     const listed = filePathsFromUriList(event.dataTransfer?.getData('text/uri-list') ?? '');
-    if (listed.length > 0 || !isTauri) return Promise.resolve(listed);
-    return invoke<string[]>('dropped_paths');
+    if (listed.length > 0 || !isDesktop) return Promise.resolve(listed);
+    return windowCommand<string[]>('dropped_paths');
 }
 
 /** Takes a drag of explorer entries or of files from outside, for targets that take their paths. */
@@ -72,7 +71,7 @@ export async function openDropped(paths: string[], groupId?: number): Promise<vo
  * Whether dragging explorer entries makes a real file drag, which other apps can take. A drag back into the window
  * then arrives as a file drop, and only macOS tells the page where dropped files are.
  */
-export const nativeFileDrag = isTauri && isMac;
+export const nativeFileDrag = isDesktop && isMac;
 
 /** A label like a selected list row, as PNG bytes at the screen's pixel density. */
 function dragImage(label: string): { png: number[]; scale: number } | undefined {
@@ -105,7 +104,7 @@ function dragImage(label: string): { png: number[]; scale: number } | undefined 
 export function startFileDrag(paths: string[]): void {
     const image = dragImage(paths.length === 1 ? basename(paths[0]) : `${paths.length} files`);
     if (!image) return;
-    invoke('start_drag', { paths, image: image.png, scale: image.scale }).catch((err: unknown) => notify.error(`Cannot drag the files: ${errorMessage(err)}`));
+    windowCommand('start_drag', { paths, image: image.png, scale: image.scale }).catch((err: unknown) => notify.error(`Cannot drag the files: ${errorMessage(err)}`));
 }
 
 function editable(target: EventTarget | null): boolean {
@@ -134,7 +133,7 @@ export function installDropGuard(): void {
 }
 
 async function openRequestedFiles(): Promise<void> {
-    for (const path of await invoke<string[]>('take_open_files')) {
+    for (const path of await windowCommand<string[]>('take_open_files')) {
         try {
             await openFile(path);
         } catch (err) {
@@ -148,8 +147,8 @@ async function openRequestedFiles(): Promise<void> {
  * window's folder, so files from that folder come here.
  */
 export function acceptOpenRequests(root: string | undefined): void {
-    if (!isTauri) return;
-    void invoke('set_window_root', { root: root ?? null });
+    if (!isDesktop) return;
+    void windowCommand('set_window_root', { root: root ?? null });
     onWindowEvent('open-files', () => void openRequestedFiles());
     void openRequestedFiles();
 }

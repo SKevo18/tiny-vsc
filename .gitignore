@@ -1,7 +1,10 @@
 node_modules/
 dist/
-target/
-src-tauri/gen/
+/target/
+/bin/
+/tiny-vsc
+/tiny-vsc.exe
+/tiny_vsc_windows_*.syso
 .DS_Store
 *.log
 *.tmp

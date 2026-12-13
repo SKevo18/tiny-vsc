@@ -1,20 +1,20 @@
 # Architecture
 
-Tiny VSC is a Tauri 2 app. A Rust core does everything that touches the system (files, search, git,
-processes) and a SolidJS frontend renders the workbench with Monaco as the editor.
+Tiny VSC uses Wails v3 for its desktop shell and RPC. A Go backend handles files, search,
+Git and child processes. SolidJS renders the workbench and Monaco handles editing.
 
 ```mermaid
 flowchart LR
     UI[SolidJS workbench + Monaco] -- "call('ns.method', params)" --> Shell
-    Shell[src-tauri: rpc command] --> Core[tiny-vsc-core: Core::call]
+    Shell[Wails: Editor.Call] --> Core[internal/core: Core.Call]
     Core -- "emit(topic, payload)" --> Shell
-    Shell -- "Tauri events" --> UI
-    Browser[Plain browser] -- "WebSocket /socket: calls, replies, events" --> Web[tiny-vsc-web bridge] --> Core
+    Shell -- "Wails events" --> UI
+    Browser[Plain browser] -- "WebSocket /socket: calls, replies, events" --> Web[cmd/web] --> Core
 ```
 
-- `crates/tiny-vsc-core` holds every backend service, without Tauri. Its unit tests run with `cargo test`.
-- `src-tauri` is the desktop shell. It creates windows, the native macOS menu and the Dock menu, and its one `rpc` command forwards to `Core::call`.
-- `crates/tiny-vsc-web` serves the same core to a regular browser. Run `just web` to start it next to Vite, then test the
+- `internal/core` routes namespaced calls to Go services without a dependency on Wails.
+- The root package embeds `dist/` and exposes `Editor.Call` for core RPC and `Editor.Window` for native commands. The calling window comes from Wails, not a client-supplied label.
+- `cmd/web` serves the same core to a regular browser. Run `just web` to start it next to Vite, then test the
   UI in Chrome or with browser automation. Calls and events share one WebSocket, which needs the printed token and the
   dev server's origin.
 
@@ -40,10 +40,8 @@ Methods are `<namespace>.<method>`:
 | `history` | `add`, `list`, `read` (local history of saved files) |
 | `extensions` | `list` (installed extensions with path and manifest, `%placeholders%` resolved), `installVsix {path}`, `installFromFolder {path}`, `uninstall {id}`, `openVsxSearch {query, offset, size}`, `openVsxDetails {namespace, name}`, `openVsxInstall {namespace, name, version?}`, `openVsxLatest {ids}` (the latest release of each id Open VSX knows, with its pre-release and deprecation flags), `controlList` (VS Code's malicious and deprecated extensions, cached for 4 hours), `vscodeInstalled` |
 
-User settings live in `<config dir>/Tiny VSC/User` and state in `<data dir>/Tiny VSC/State`, both under
-`~/Library/Application Support/Tiny VSC` on macOS (`paths.rs`). The app was called Thicket before, and its first
-start under the new name moves an existing `Thicket` folder there, along with the window positions Tauri keeps
-under the old bundle id.
+User settings live in `<config dir>/Tiny VSC Wails/User` and state in `<data dir>/Tiny VSC Wails/State`, both under
+`~/Library/Application Support/Tiny VSC Wails` on macOS. The experimental build does not move the stable profile.
 
 Events (`on(topic, fn)`):
 
@@ -60,8 +58,8 @@ Events (`on(topic, fn)`):
 
 The desktop shell also sends events to a single window, which takes them with `onWindowEvent(name, fn)`: `menu` (a
 command id from the native menu), `menu:recent` (`{kind, path}` from File > Open Recent) and `open-files` (files the
-system asked the window to open). Tauri hands an event for one window to every listener that listens app-wide, so these
-never go through `on`.
+system asked the window to open). `close-requested` asks the window to handle unsaved changes before confirming or
+cancelling the close. These events use `DispatchWailsEvent` because `EmitEvent` broadcasts even when a window sends it.
 
 ## Frontend
 
@@ -218,7 +216,7 @@ in `workbench.viewSectionEdges`, and double-clicking the border removes it. The 
 - Keep functions under 80 lines. Comments are plain sentences without label colons or semicolons, and files start with
   code, not a header comment.
 - Catch blocks that only log must say why in a comment.
-- Rust follows edition 2024, `cargo clippy -D warnings` and `cargo fmt`.
+- Go targets 1.26 and uses `go vet` and `gofmt`.
 - Default keybindings follow VS Code. IntelliJ-style extras (Search Everywhere, bookmarks, Local History) only take keys
   VS Code leaves free, so a VS Code user's muscle memory and keybindings.json keep working. The one exception is
   `mod+e` for Recent Files, which replaces Use Selection for Find on macOS and Quick Open's second key elsewhere.
@@ -227,7 +225,7 @@ in `workbench.viewSectionEdges`, and double-clicking the border removes it. The 
 
 | Command | What it runs |
 | --- | --- |
-| `just check` | `cargo check` and `tsc --noEmit` |
-| `just lint` | clippy with warnings as errors, rustfmt check |
-| `just test` | Rust unit tests and `bun test` |
+| `just check` | `go build ./...` and `tsc --noEmit` |
+| `just lint` | `go vet ./...` and a `gofmt` check |
+| `just test` | `go test ./...` and `bun test` |
 | `just web` | the UI in a browser against the real core |

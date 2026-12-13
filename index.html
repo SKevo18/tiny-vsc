@@ -6,6 +6,10 @@
         <link rel="icon" type="image/svg+xml" href="/logo.svg" />
         <title>Tiny VSC</title>
         <script>
+            // Wails' window JS runs after navigation, too late for the workbench to choose its startup folder.
+            if ((location.protocol === 'wails:' || location.hostname === 'wails.localhost') && location.hash.startsWith('#tiny-vsc=')) {
+                window.__TINY_VSC_INIT__ = JSON.parse(decodeURIComponent(location.hash.slice(10)));
+            }
             document.documentElement.style.backgroundColor = localStorage.getItem('tiny-vsc.background') || '#1e1e1e';
         </script>
     </head>

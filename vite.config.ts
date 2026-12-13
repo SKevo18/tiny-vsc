@@ -1,9 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
-import { extensionHostRuntimes } from './src/extensions/host/vite-plugin';
-
-const host = process.env.TAURI_DEV_HOST;
+import { extensionHostRuntimes } from './src/extensions/host/vite-plugin.ts';
 
 export default defineConfig({
     plugins: [solid(), extensionHostRuntimes()],
@@ -17,11 +15,8 @@ export default defineConfig({
     server: {
         port: 1420,
         strictPort: true,
-        host: host || false,
-        hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
-        watch: { ignored: ['**/src-tauri/**', '**/crates/**', '**/target/**'] },
+        watch: { ignored: ['**/internal/**', '**/bin/**', '**/build/**'] },
     },
-    envPrefix: ['VITE_', 'TAURI_ENV_'],
     worker: { format: 'es' },
     build: {
         target: ['safari17', 'chrome120'],

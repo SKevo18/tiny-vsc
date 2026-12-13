@@ -1,10 +1,10 @@
-import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-import { isTauri } from './rpc';
+import { desktop, isDesktop } from './rpc';
 
-/**
- * Puts text on the clipboard. The desktop app goes through Tauri, because WebKit lets a page write the clipboard
- * only during a click and copies that first run git commands finish after it.
- */
+/** Native clipboard access also works after asynchronous commands have consumed WebKit's user gesture. */
 export function copyToClipboard(text: string): Promise<void> {
-    return isTauri ? writeText(text) : navigator.clipboard.writeText(text);
+    return isDesktop ? desktop().Clipboard.SetText(text) : navigator.clipboard.writeText(text);
+}
+
+export function readClipboard(): Promise<string> {
+    return isDesktop ? desktop().Clipboard.Text() : navigator.clipboard.readText();
 }

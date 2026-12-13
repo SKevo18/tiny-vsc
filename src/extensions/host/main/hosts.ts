@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 import { isMac, appInfo } from '../../../lib/platform';
 import { fileUri, join } from '../../../lib/paths';
-import { isTauri, RpcError } from '../../../lib/rpc';
+import { isDesktop, RpcError } from '../../../lib/rpc';
 import { loadState, saveState } from '../../../lib/storage';
 import { workspace } from '../../../workspace';
 import { compatibility } from '../../management';
@@ -65,7 +65,7 @@ async function initData(): Promise<InitData> {
         machineId: await machineId(),
         sessionId: crypto.randomUUID(),
         shell: isMac ? '/bin/zsh' : app.platform === 'windows' ? 'powershell.exe' : '/bin/bash',
-        uiKind: isTauri ? 1 : 2,
+        uiKind: isDesktop ? 1 : 2,
         workspaceFolders: root ? [{ uri: fileUri(root.root), name: root.name }] : [],
         configuration: await configurationSnapshot(),
         extensions: userExtensions().map(info),

@@ -10,7 +10,7 @@
 
 ---
 
-Tiny VSC pairs a Rust core with the Monaco editor in a [Tauri](https://tauri.app) shell. The macOS download is about 12 MB, and on first run Tiny VSC reads your existing VS Code `settings.json` and `keybindings.json`.
+This branch runs the same SolidJS workbench and Monaco editor on [Wails v3](https://wails.io/) with a Go backend. **Tiny VSC Wails** installs alongside Tiny VSC and keeps a separate profile. On first run it reads your existing VS Code `settings.json` and `keybindings.json`.
 
 ## Features
 
@@ -24,9 +24,9 @@ Tiny VSC pairs a Rust core with the Monaco editor in a [Tauri](https://tauri.app
 
 **Finding things**
 
-- Quick Open (`Cmd+P`) backed by a Rust file index with fuzzy matching. It indexes 185,000 files in about half a second and answers in under 10 ms. Search Everywhere (double `Shift`), Recent Files (`Cmd+E`)
+- Quick Open (`Cmd+P`) with a fuzzy file index, Search Everywhere (double `Shift`), Recent Files (`Cmd+E`)
 - Command palette (`Cmd+Shift+P`), go to line, symbol in file (`@`) and in workspace (`#`)
-- Workspace search and replace with regex, match case, whole word, include/exclude globs, results streamed from ripgrep's engine
+- Workspace search and replace with regex, match case, whole word, include/exclude globs and streaming results
 
 **Git and GitHub**
 
@@ -67,7 +67,7 @@ Tiny VSC pairs a Rust core with the Monaco editor in a [Tauri](https://tauri.app
 
 ## Install
 
-Download the latest build for your platform from the [releases page](../../releases):
+Run `just build` or download the artifact for your platform from [Wails CI](../../actions/workflows/ci.yml?query=branch%3Awails). Tagged experiments appear as `wails-v*` prereleases, separate from the stable builds.
 
 | Platform | Files |
 | --- | --- |
@@ -75,40 +75,37 @@ Download the latest build for your platform from the [releases page](../../relea
 | Linux x64 and arm64 | `.AppImage`, `.deb`, `.rpm` |
 | Windows 10+ x64 | `-setup.exe` |
 
-The macOS builds are not notarized yet. After moving Tiny VSC to Applications, clear the quarantine flag once:
-
-```sh
-xattr -dr com.apple.quarantine "/Applications/Tiny VSC.app"
-```
+Move `Tiny VSC Wails.app` to Applications. The bundle has an ad hoc signature and lacks Apple notarization. If macOS blocks a downloaded copy, verify its source before allowing it in System Settings > Privacy & Security.
 
 Language servers and formatters are not bundled. Tiny VSC finds them on your `PATH` (using your login shell environment) and tells you how to install a missing one when you open a file that needs it.
 
 ## Development
 
-Requirements: [Rust](https://rustup.rs) 1.95+, [Bun](https://bun.sh) 1.3+, [just](https://just.systems), and on Linux the WebKitGTK build dependencies:
+Requirements: [Go](https://go.dev/dl/) 1.26+, [Bun](https://bun.sh) 1.3+ and [just](https://just.systems). macOS needs Xcode Command Line Tools. Windows packaging needs NSIS 3. For Linux with GTK 4 and WebKitGTK 6:
 
 ```sh
-sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev librsvg2-dev librsvg2-bin desktop-file-utils patchelf squashfs-tools
 ```
 
 ```sh
 just setup          # install dependencies
 just dev            # run the desktop app with hot reload
 just dev ~/code/app # open a folder
-just web            # UI in a regular browser against the Rust core
-just check          # cargo check + TypeScript types
-just test           # Rust and TypeScript tests
-just lint           # clippy and rustfmt
-just build          # release bundles for this platform
+just web            # open the printed URL in a browser against the same Go backend
+just check          # compile Go packages and type-check the frontend
+just test           # Go and TypeScript tests
+just lint           # go vet and gofmt
+just build          # local macOS app in bin/ or native Linux/Windows packages
+just build-mac-universal # Apple Silicon and Intel .app, tarball and disk image
 ```
 
 The code is organized as:
 
 | Path | What |
 | --- | --- |
-| `crates/tiny-vsc-core` | Rust core: file system, file index, search, git, GitHub API, PTYs, language server processes, state |
-| `crates/tiny-vsc-web` | WebSocket bridge to run the UI in a browser |
-| `src-tauri` | Desktop shell: windows, native menu, RPC |
+| `internal/` | Go services: files, indexing, search, Git, GitHub, PTYs, language servers, extensions and state |
+| `cmd/web` | WebSocket bridge to run the UI in a browser |
+| `main.go`, `windows.go`, `menu.go`, `internal/mac` | Wails desktop shell and platform integration |
 | `src/workbench` | Workbench layout, views, quick input, notifications |
 | `src/editor` | Monaco integration, documents, editor groups, diff editor |
 | `src/lib` | Commands, keybindings, settings, RPC client |
@@ -119,11 +116,11 @@ See [docs/architecture.md](docs/architecture.md) for the RPC methods, core event
 
 ## Releasing
 
-Releases are built by GitHub Actions when a `v*` tag is pushed:
+GitHub Actions publishes an experimental prerelease when a `wails-v*` tag is pushed:
 
 ```sh
-just release 0.2.0     # bump versions, regenerate CHANGELOG.md, commit and tag
-git push --follow-tags # CI drafts the release, builds macOS, Linux and Windows, then publishes it
+just release 0.2.0     # bump package.json, update CHANGELOG.md, commit and tag
+git push origin HEAD refs/tags/wails-v0.2.0
 ```
 
 The changelog comes from [Conventional Commits](https://www.conventionalcommits.org) through [git-cliff](https://git-cliff.org).

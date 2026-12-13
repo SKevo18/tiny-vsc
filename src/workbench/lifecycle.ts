@@ -1,14 +1,13 @@
-import { invoke } from '@tauri-apps/api/core';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { dirtyDocuments, isUntitled, saveDocument, saveWithPrompt, type TextDocument } from '../editor/documents';
 import { backupUntitled, dropUntitledBackups } from '../editor/editors';
 import { registerCommand } from '../lib/commands';
 import { basename } from '../lib/paths';
-import { isTauri } from '../lib/rpc';
+import { isDesktop, onWindowEvent, windowCommand } from '../lib/rpc';
 import { setting } from '../lib/settings';
 import { flushState } from '../lib/storage';
 import { workspaceRoot } from '../workspace';
 import { showDialog } from './dialog';
+import { notify } from './notifications';
 
 /** Like VS Code, `onExit` keeps untitled files only when the app session ends, and a plain window close asks. */
 function hotExitApplies(endsSession: boolean): boolean {
@@ -66,19 +65,28 @@ export function onWillCloseWindow(participant: () => Promise<unknown>): void {
 
 /** Guards window close and app quit against losing unsaved documents. */
 export function installLifecycle(): void {
-    registerCommand({ id: 'workbench.action.quit', title: 'Quit', run: () => (isTauri ? invoke('quit_app') : window.close()) });
-    if (!isTauri) {
+    registerCommand({ id: 'workbench.action.quit', title: 'Quit', run: () => (isDesktop ? windowCommand('quit_app') : window.close()) });
+    if (!isDesktop) {
         window.addEventListener('beforeunload', (event) => {
             if (dirtyDocuments().length > 0) event.preventDefault();
         });
         return;
     }
-    void getCurrentWindow().onCloseRequested(async (event) => {
-        if (await confirmUnsaved(await invoke<boolean>('close_ends_session'))) {
+    let closing = false;
+    onWindowEvent<boolean>('close-requested', async (endsSession) => {
+        if (closing) return;
+        closing = true;
+        let confirmed = false;
+        try {
+            if (!(await confirmUnsaved(endsSession))) return;
             await Promise.allSettled([flushState(), ...closeParticipants.map((participant) => participant())]);
-            return;
+            await windowCommand('confirm_close');
+            confirmed = true;
+        } catch (err) {
+            notify.error(err, { source: 'Close Window' });
+        } finally {
+            if (!confirmed) await windowCommand('cancel_quit').catch((err: unknown) => notify.error(err));
+            closing = false;
         }
-        event.preventDefault();
-        await invoke('cancel_quit');
     });
 }

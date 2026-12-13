@@ -1,11 +1,11 @@
-import { save as saveDialog } from '@tauri-apps/plugin-dialog';
 import * as monaco from 'monaco-editor';
 import { type Accessor, createSignal, type Setter } from 'solid-js';
 import { bus } from '../lib/bus';
 import { type Debounced, debounce } from '../lib/emitter';
 import { errorMessage } from '../lib/format';
+import { nativeFileDialog } from '../lib/fileDialogs';
 import { basename } from '../lib/paths';
-import { call, isTauri, on } from '../lib/rpc';
+import { call, isDesktop, on } from '../lib/rpc';
 import { setting } from '../lib/settings';
 import { dismiss, notify, toasts } from '../workbench/notifications';
 import { showInputBox } from '../workbench/quickinput';
@@ -306,7 +306,7 @@ export async function saveAllDocuments(): Promise<void> {
 
 /** Asks where to save a file. Resolves undefined when the user cancels. */
 export async function pickSavePath(defaultPath?: string): Promise<string | undefined> {
-    if (isTauri) return (await saveDialog({ defaultPath })) ?? undefined;
+    if (isDesktop) return (await nativeFileDialog('save', { defaultUri: defaultPath }))?.[0];
     return showInputBox({ prompt: 'Save as', value: defaultPath ?? '' });
 }
 

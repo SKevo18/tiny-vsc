@@ -1,0 +1,37 @@
+name: tiny-vsc-wails
+arch: ${GOARCH}
+platform: linux
+version: ${TINY_VSC_VERSION}
+release: "1"
+section: editors
+priority: optional
+maintainer: Kevin Svitač <kevin@svit.ac>
+vendor: Kevin Svitač
+homepage: https://github.com/SKevo18/tiny-vsc
+license: MIT
+description: |
+  A fast, git-first code editor
+  Tiny VSC is a fast, cross-platform code editor with built-in git, gitflow and
+  GitHub flow tooling, fuzzy file search, a command palette and language server support.
+contents:
+  - src: bin/tiny-vsc
+    dst: /usr/bin/tiny-vsc-wails
+  - src: build/linux/dev.tiny-vsc.editor.wails.desktop
+    dst: /usr/share/applications/dev.tiny-vsc.editor.wails.desktop
+  - src: build/icons/32x32.png
+    dst: /usr/share/icons/hicolor/32x32/apps/dev.tiny-vsc.editor.wails.png
+  - src: build/icons/64x64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/dev.tiny-vsc.editor.wails.png
+  - src: build/icons/128x128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/dev.tiny-vsc.editor.wails.png
+  - src: build/icons/128x128@2x.png
+    dst: /usr/share/icons/hicolor/256x256/apps/dev.tiny-vsc.editor.wails.png
+  - src: build/icons/icon.png
+    dst: /usr/share/icons/hicolor/512x512/apps/dev.tiny-vsc.editor.wails.png
+  - src: LICENSE
+    dst: /usr/share/doc/tiny-vsc-wails/copyright
+overrides:
+  deb:
+    depends: [git, libgtk-4-1, libwebkitgtk-6.0-4, libx11-6]
+  rpm:
+    depends: [git, gtk4, webkitgtk6.0, libX11]

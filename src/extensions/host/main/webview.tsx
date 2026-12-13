@@ -1,7 +1,6 @@
 import { createEffect, createRoot, onCleanup, onMount } from 'solid-js';
 import { executeCommand } from '../../../lib/commands';
-import { appInfo } from '../../../lib/platform';
-import { bridgeAddress, call, isTauri } from '../../../lib/rpc';
+import { bridgeAddress, call, launch } from '../../../lib/rpc';
 import { notify } from '../../../workbench/notifications';
 import { decodeWebviewMessage, encodeWebviewMessage } from '../runtime/webview-binary';
 import type { WebviewOptionsDto } from '../runtime/webview-dto';
@@ -9,13 +8,11 @@ import type { HostConnection } from './connection';
 import { webviewDocument, webviewTheme } from './webview-content';
 import './webview.css';
 
-/** Where webview HTML and files load from. Tauri serves the `tiny-vsc-webview` scheme, the web bridge a route that checks its token. */
+/** Desktop webviews use an isolated loopback server, never the Wails origin. */
 export function webviewRoot(): string {
-    if (!isTauri) {
-        const bridge = bridgeAddress();
-        return `${bridge.url}/webview/${encodeURIComponent(bridge.token)}`;
-    }
-    return appInfo().platform === 'windows' ? 'http://tiny-vsc-webview.localhost' : 'tiny-vsc-webview://localhost';
+    if (launch) return launch.webviewBase.replace(/\/$/, '');
+    const bridge = bridgeAddress();
+    return `${bridge.url}/webview/${encodeURIComponent(bridge.views)}`;
 }
 
 /** What the owner of a webview, a view or a panel, hears from it. */
@@ -35,6 +32,7 @@ interface WebviewRecord {
     state: unknown;
     frame: HTMLIFrameElement | undefined;
     port: MessagePort | undefined;
+    handshake?: string;
     /** Messages for the page while its frame loads. */
     queue: unknown[];
     /** Set once a hidden webview without `retainContextWhenHidden` dropped its frame. Messages are dropped until it shows again. */
@@ -81,8 +79,9 @@ export function focusWebview(id: string): void {
 }
 
 function sandbox(options: WebviewOptionsDto): string {
-    const flags = ['allow-same-origin', 'allow-downloads', 'allow-pointer-lock'];
-    if (options.enableScripts) flags.push('allow-scripts', 'allow-popups');
+    // Keep an opaque origin even after navigation, so scripts cannot reach the editor or another webview.
+    const flags = ['allow-downloads', 'allow-pointer-lock'];
+    if (options.enableScripts) flags.push('allow-scripts');
     if (options.enableForms) flags.push('allow-forms');
     return flags.join(' ');
 }
@@ -92,7 +91,9 @@ async function load(record: WebviewRecord) {
     const version = ++record.version;
     record.port?.close();
     record.port = undefined;
-    const html = webviewDocument(record.html, record.id, record.state, record.options.enableScripts);
+    record.handshake = undefined;
+    const handshake = record.options.enableScripts ? crypto.getRandomValues(new Uint32Array(4)).join('-') : undefined;
+    const html = webviewDocument(record.html, handshake, record.state);
     try {
         await call('webview.update', { id: record.id, html, roots: record.options.roots });
     } catch (err) {
@@ -100,6 +101,7 @@ async function load(record: WebviewRecord) {
         return;
     }
     if (version !== record.version || !record.frame) return;
+    record.handshake = handshake;
     record.frame.sandbox.value = sandbox(record.options);
     record.frame.src = `${webviewRoot()}/${record.id}/?v=${version}`;
 }
@@ -145,7 +147,8 @@ function createFrame(record: WebviewRecord) {
     }
     const frame = document.createElement('iframe');
     frame.className = 'webview-frame';
-    frame.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay');
+    frame.referrerPolicy = 'no-referrer';
+    frame.setAttribute('allow', 'autoplay');
     frame.title = 'Webview';
     layer.append(frame);
     record.frame = frame;
@@ -160,6 +163,7 @@ function dropFrame(record: WebviewRecord) {
     record.port = undefined;
     record.frame?.remove();
     record.frame = undefined;
+    record.handshake = undefined;
     record.queue = [];
 }
 
@@ -283,15 +287,19 @@ function onFrameMessage(record: WebviewRecord, message: FrameMessage) {
 
 /** Answers a frame's `ready` with the port the page and the window talk over, then sends what queued up. */
 function onWindowMessage(event: MessageEvent) {
-    if ((event.data as { __tinyVscWebview?: string } | null)?.__tinyVscWebview !== 'ready' || !event.source) return;
-    const record = [...records.values()].find((r) => r.frame?.contentWindow === event.source);
-    if (!record) return;
-    const channel = new MessageChannel();
-    record.port?.close();
-    record.port = channel.port1;
-    channel.port1.onmessage = (e: MessageEvent<FrameMessage>) => onFrameMessage(record, e.data);
-    (event.source as Window).postMessage({ __tinyVscWebview: 'port' }, '*', [channel.port2]);
-    for (const message of record.queue.splice(0)) channel.port1.postMessage({ type: 'message', data: message });
+    const data = event.data as { __tinyVscWebview?: string; id?: string } | null;
+    if (event.origin !== 'null' || data?.__tinyVscWebview !== 'ready' || !data.id || !event.source) return;
+    // An opaque origin requires '*'. Authenticate the frame and the current document before transferring the port.
+    for (const record of records.values()) {
+        if (record.handshake !== data.id || record.frame?.contentWindow !== event.source) continue;
+        record.handshake = undefined;
+        const channel = new MessageChannel();
+        record.port = channel.port1;
+        channel.port1.onmessage = (e: MessageEvent<FrameMessage>) => onFrameMessage(record, e.data);
+        record.frame.contentWindow.postMessage({ __tinyVscWebview: 'port' }, '*', [channel.port2]);
+        for (const message of record.queue.splice(0)) channel.port1.postMessage({ type: 'message', data: message });
+        return;
+    }
 }
 
 function start() {

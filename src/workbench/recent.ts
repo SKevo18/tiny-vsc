@@ -1,10 +1,9 @@
-import { invoke } from '@tauri-apps/api/core';
 import { createEffect, createRoot, createSignal, on } from 'solid-js';
 import { openFile } from '../editor/editors';
 import { executeCommand, registerCommand } from '../lib/commands';
 import { basename, relative, tildify } from '../lib/paths';
 import { appInfo, isMac } from '../lib/platform';
-import { isTauri, onWindowEvent } from '../lib/rpc';
+import { isDesktop, onWindowEvent, windowCommand } from '../lib/rpc';
 import { saveState } from '../lib/storage';
 import { clearRecentFiles, recentFiles } from '../quickaccess/providers';
 import { currentTheme } from '../theme/theme';
@@ -73,15 +72,15 @@ function syncNativeShell(): void {
     createEffect(() => {
         const background = currentTheme().colors['editor.background'] ?? '#1e1e1e';
         localStorage.setItem(BACKGROUND_KEY, background);
-        if (isTauri) void invoke('set_window_background', { color: background });
+        if (isDesktop) void windowCommand('set_window_background', { color: background });
     });
     createEffect(on(workspace, () => void refreshRecentFolders()));
-    if (!isTauri || !isMac) return;
+    if (!isDesktop || !isMac) return;
     createEffect(() => {
         const root = workspaceRoot();
         const files = menuFiles().map((path) => ({ path, label: root ? (relative(root, path) ?? path) : path }));
         const folders = recentFolders().map((path) => ({ path, label: tildify(path, homeDir()) }));
-        void invoke('set_recent_menu', { folders, files });
+        void windowCommand('set_recent_menu', { folders, files });
     });
     onWindowEvent<RecentMenuEvent>('menu:recent', ({ kind, path }) => {
         if (kind === 'folder') openRecentFolder(path);

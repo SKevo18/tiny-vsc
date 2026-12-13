@@ -7,6 +7,7 @@ import { languageForPath } from '@/editor/languages';
 import { editorOptions } from '@/editor/options';
 import { type PageProps, registerPage } from '@/editor/pages';
 import { bus } from '@/lib/bus';
+import { copyToClipboard } from '@/lib/clipboard';
 import { registerCommands } from '@/lib/commands';
 import { registerDefaultKeybindings } from '@/lib/keybindings';
 import { debounce } from '@/lib/emitter';
@@ -223,7 +224,7 @@ function LocalHistoryPage(props: PageProps) {
 
     const copy = async () => {
         const content = await selectedContent();
-        if (content !== undefined) await navigator.clipboard.writeText(content);
+        if (content !== undefined) await copyToClipboard(content);
     };
 
     return (

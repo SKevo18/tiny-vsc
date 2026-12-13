@@ -1,4 +1,5 @@
 import { createResource, createSignal, For, type JSX, Show } from 'solid-js';
+import { copyToClipboard } from '@/lib/clipboard';
 import { showContextMenu } from '@/workbench/contextmenu';
 import { notify } from '@/workbench/notifications';
 import { showInputBox } from '@/workbench/quickinput';
@@ -79,8 +80,8 @@ function variableMenu(event: MouseEvent, session: DebugSession, parentRef: numbe
     const dataBreakpoint = caps.supportsDataBreakpoints && parentRef !== undefined ? [{ separator: true }, { label: 'Break on Value Change', run: () => breakOnValueChange(session, parentRef, variable) }] : [];
     showContextMenu(event, [
         { label: 'Set Value', disabled: !canSet, run: () => parentRef !== undefined && setValue(session, parentRef, variable) },
-        { label: 'Copy Value', run: () => navigator.clipboard.writeText(variable.value) },
-        { label: 'Copy as Expression', disabled: !variable.evaluateName, run: () => navigator.clipboard.writeText(variable.evaluateName ?? '') },
+        { label: 'Copy Value', run: () => copyToClipboard(variable.value) },
+        { label: 'Copy as Expression', disabled: !variable.evaluateName, run: () => copyToClipboard(variable.evaluateName ?? '') },
         { separator: true },
         { label: 'Add to Watch', disabled: !variable.evaluateName, run: () => addWatch(variable.evaluateName ?? variable.name) },
         ...dataBreakpoint,

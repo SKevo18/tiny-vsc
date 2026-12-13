@@ -129,7 +129,7 @@ export interface InitData {
     configuration: ConfigurationDto;
     extensions: ExtensionInfo[];
     colorThemeKind: number;
-    /** Where webview HTML and resources load from, `tiny-vsc-webview://localhost` or the bridge's `/webview/<token>` route. */
+    /** Token-protected base URL for webview documents and local resources. */
     webviewRoot: string;
 }
 

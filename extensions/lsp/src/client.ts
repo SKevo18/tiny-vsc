@@ -242,7 +242,7 @@ export class LanguageClient {
 
     async #showDocument({ uri, external, selection }: { uri: string; external?: boolean; selection?: lsp.Range }) {
         if (external || !uri.startsWith('file:')) {
-            await call('fs.openExternal', { url: uri });
+            await call('fs.openExternal', { target: uri });
             return { success: true };
         }
         const range = selection ? toRange(selection) : undefined;

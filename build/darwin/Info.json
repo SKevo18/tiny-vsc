@@ -1,0 +1,51 @@
+{
+  "CFBundleDevelopmentRegion": "en",
+  "CFBundleDisplayName": "Tiny VSC Wails",
+  "CFBundleName": "Tiny VSC Wails",
+  "CFBundleIdentifier": "dev.tiny-vsc.editor.wails",
+  "CFBundleExecutable": "tiny-vsc",
+  "CFBundleIconFile": "icon.icns",
+  "CFBundleInfoDictionaryVersion": "6.0",
+  "CFBundlePackageType": "APPL",
+  "LSMinimumSystemVersion": "14.0",
+  "LSApplicationCategoryType": "public.app-category.developer-tools",
+  "NSHighResolutionCapable": true,
+  "NSHumanReadableCopyright": "© 2026 Kevin Svitač",
+  "CFBundleDocumentTypes": [
+    {
+      "CFBundleTypeName": "Text",
+      "CFBundleTypeRole": "Editor",
+      "LSHandlerRank": "Alternate",
+      "LSItemContentTypes": ["public.text"]
+    },
+    {
+      "CFBundleTypeName": "Source Code",
+      "CFBundleTypeRole": "Editor",
+      "LSHandlerRank": "Alternate",
+      "CFBundleTypeExtensions": [
+        "adoc", "asm", "astro", "babelrc", "bash", "bat", "bazel", "bib", "bzl", "c", "cc", "cfg", "cjs", "clj", "cljs",
+        "cmake", "cmd", "conf", "cpp", "cr", "cs", "cshtml", "css", "csv", "cts", "dart", "dhall", "diff", "dockerfile",
+        "edn", "editorconfig", "ejs", "el", "elm", "env", "erl", "eslintrc", "ex", "exs", "fish", "fs", "fsx",
+        "gitattributes", "gitignore", "gleam", "go", "gql", "gradle", "graphql", "h", "hbs", "hcl", "hpp", "hrl", "hs",
+        "http", "hx", "ini", "ipynb", "j2", "jade", "java", "jinja", "jl", "js", "json5", "jsonc", "jsx", "kt", "kts",
+        "less", "liquid", "lisp", "lock", "log", "lua", "m", "md", "mdx", "mjs", "mk", "ml", "mli", "mm", "mts",
+        "mustache", "nim", "nix", "njk", "npmrc", "nvmrc", "odin", "org", "patch", "php", "pl", "pm", "prettierrc",
+        "prisma", "properties", "proto", "ps1", "psm1", "pug", "py", "pyi", "r", "razor", "rb", "rkt", "rs", "rst", "s",
+        "sass", "scala", "scm", "scss", "sh", "sol", "sql", "styl", "sv", "svelte", "swift", "tex", "tf", "tfvars",
+        "toml", "ts", "tsv", "tsx", "twig", "v", "vb", "vhd", "vim", "vue", "wat", "yaml", "yml", "zig", "zsh"
+      ]
+    },
+    {
+      "CFBundleTypeName": "Document",
+      "CFBundleTypeRole": "Editor",
+      "LSHandlerRank": "Alternate",
+      "LSItemContentTypes": ["public.data"]
+    },
+    {
+      "CFBundleTypeName": "Folder",
+      "CFBundleTypeRole": "Viewer",
+      "LSHandlerRank": "Alternate",
+      "LSItemContentTypes": ["public.folder"]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { Portal } from 'solid-js/web';
 import { openEditor, openFile, pageInput } from '@/editor/editors';
 import { type PageProps, registerPage } from '@/editor/pages';
 import { bus } from '@/lib/bus';
+import { copyToClipboard } from '@/lib/clipboard';
 import { commandLabel, getCommand, paletteCommands, registerCommands } from '@/lib/commands';
 import { chordFromEvent, chordLabel, type KeybindingRule, parseChord, resolvedKeybindings } from '@/lib/keybindings';
 import { isMac } from '@/lib/platform';
@@ -185,8 +186,8 @@ async function editWhen(row: Row) {
 
 function rowMenu(event: MouseEvent, row: Row) {
     showContextMenu(event, [
-        { label: 'Copy', run: () => navigator.clipboard.writeText(`${row.title} ${row.keys}`.trim()) },
-        { label: 'Copy Command ID', run: () => navigator.clipboard.writeText(row.command) },
+        { label: 'Copy', run: () => copyToClipboard(`${row.title} ${row.keys}`.trim()) },
+        { label: 'Copy Command ID', run: () => copyToClipboard(row.command) },
         { separator: true },
         { label: row.chords.length > 0 ? 'Change Keybinding...' : 'Add Keybinding...', run: () => startRecording(row) },
         { label: 'Change When Expression...', disabled: row.chords.length === 0, run: () => editWhen(row) },

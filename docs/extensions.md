@@ -151,8 +151,8 @@ A webview supports `html`, `options` (`enableScripts`, `enableForms`, `localReso
 `postMessage` and `onDidReceiveMessage` with JSON values, typed arrays and `ArrayBuffer`s, `asWebviewUri` and
 `cspSource`. `portMapping` that maps a port to another one is recorded as ignored.
 
-Each webview is a sandboxed iframe on its own origin. Tauri serves it from the `tiny-vsc-webview` scheme
-(`http://tiny-vsc-webview.localhost` on Windows), the web bridge from `/webview/<token>/` on its own address. The
+Each webview is a sandboxed iframe with an opaque origin. The desktop serves its resources on a private loopback
+port without Wails bindings. The browser bridge uses `/webview/<token>/` with a different token from the RPC socket. The
 page gets VS Code's `acquireVsCodeApi()` (once per page, with `postMessage`, `getState` and `setState`), the
 theme's `--vscode-*` variables and body classes (updated when the theme changes), VS Code's default styles, and
 links that open in the browser or run allowed `command:` URIs. Keyboard shortcuts with Cmd (Ctrl on Windows and
@@ -437,7 +437,7 @@ inside a host. `worker-main.ts` and `node-main.ts` are the entry points, and `pr
 JSON message RPC both share. `vite-plugin.ts` bundles each entry into a single script string, so the
 window can put the worker runtime and the extension code into one blob and write the Node runtime to
 `<data dir>/exthost/`. `main/` is the window side, it starts hosts, answers their calls and renders
-contributions. The Rust core runs the Node process with `exthost.start` (`crates/tiny-vsc-core/src/exthost.rs`),
+contributions. The Go backend runs the Node process with `exthost.start` (`internal/channels`),
 reusing the framed stdio transport of language servers. Webview pages live in one layer of iframes over the
 workbench, positioned over the views and tabs that show them, because moving an iframe in the DOM reloads it.
-`crates/tiny-vsc-core/src/webview.rs` keeps each webview's HTML and resource roots for the shells to serve.
+`internal/extensions/webview.go` keeps each webview's HTML and resource roots for the shells to serve.

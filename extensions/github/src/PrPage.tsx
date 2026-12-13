@@ -1,5 +1,6 @@
 import { createSignal, For, Match, onCleanup, Show, Switch } from 'solid-js';
 import type { PageProps } from '@/editor/pages';
+import { copyToClipboard } from '@/lib/clipboard';
 import { pluralize } from '@/lib/format';
 import { Button, Codicon, ProgressBar, Toolbar } from '@/workbench/ui';
 import type { PullRequest } from './api';
@@ -43,7 +44,7 @@ function Header(props: { data: PullRequestData; pr: PullRequest }) {
                 </Button>
                 <Toolbar
                     actions={[
-                        { icon: 'copy', title: 'Copy Pull Request Link', run: () => void navigator.clipboard.writeText(props.pr.html_url) },
+                        { icon: 'copy', title: 'Copy Pull Request Link', run: () => void copyToClipboard(props.pr.html_url) },
                         { icon: 'refresh', title: 'Refresh', run: () => props.data.reload() },
                     ]}
                 />

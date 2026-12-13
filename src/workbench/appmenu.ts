@@ -5,7 +5,7 @@ import { openRecentItems } from './recent';
 
 type Entry = [command: string, label: string] | 'separator' | 'recent';
 
-/** The application menu for Windows and Linux. macOS uses the native menu defined in src-tauri. */
+/** The application menu for Windows and Linux. macOS uses the native menu. */
 const MENUS: [string, Entry[]][] = [
     [
         'File',

@@ -1,4 +1,5 @@
 import type { Repository } from '@ext/git/src/repository';
+import { copyToClipboard } from '@/lib/clipboard';
 import { executeCommand } from '@/lib/commands';
 import { keybindingFor } from '@/lib/keybindings';
 import { isMac, isWindows } from '@/lib/platform';
@@ -40,7 +41,7 @@ export function showRepositoryMenu(event: MouseEvent, repo: Repository): void {
         { separator: true },
         { label: 'Close Repository', run: () => executeCommand('git.close', repo.root) },
         { separator: true },
-        { label: 'Copy Path', run: () => navigator.clipboard.writeText(repo.root) },
+        { label: 'Copy Path', run: () => copyToClipboard(repo.root) },
     ]);
 }
 

@@ -1,5 +1,3 @@
-import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { createEffect, createRoot, on } from 'solid-js';
 import { getDocument, isUntitled, pickSavePath, revertDocument, saveAllDocuments, saveDocument, saveDocumentAs, setDocumentLanguage } from '../editor/documents';
 import {
@@ -30,7 +28,7 @@ import { type Command, executeCommand, registerCommands } from '../lib/commands'
 import { basename, dirname, pathFromUri, tildify } from '../lib/paths';
 import { startupReport } from '../lib/perf';
 import { appInfo, isMac } from '../lib/platform';
-import { call, isTauri } from '../lib/rpc';
+import { call, desktop, isDesktop } from '../lib/rpc';
 import { importVsCodeConfig, setting, updateSetting, userKeybindingsFile, userSettingsFile } from '../lib/settings';
 import { SETTINGS } from '../lib/settings-schema';
 import { openRecentFiles, openSearchEverywhere, noteRecentFile } from '../quickaccess/providers';
@@ -72,7 +70,7 @@ function setZoom(level: number) {
 
 export function applyZoom(): void {
     const factor = 1.2 ** setting<number>('window.zoomLevel');
-    if (isTauri) void getCurrentWebview().setZoom(factor);
+    if (isDesktop) void desktop().Window.SetZoom(factor);
     else document.documentElement.style.zoom = String(factor);
 }
 
@@ -239,7 +237,7 @@ function fileCommands(): Command[] {
         { id: 'workbench.action.openRecent', title: 'Open Recent...', category: 'File', run: openRecent },
         { id: 'workbench.action.closeFolder', title: 'Close Folder', category: 'Workspaces', run: () => switchWorkspace(null) },
         { id: 'workbench.action.newWindow', title: 'New Window', run: () => openFolderInNewWindow(null) },
-        { id: 'workbench.action.closeWindow', title: 'Close Window', run: () => (isTauri ? getCurrentWindow().close() : window.close()) },
+        { id: 'workbench.action.closeWindow', title: 'Close Window', run: () => (isDesktop ? desktop().Window.Close() : window.close()) },
         { id: 'workbench.action.reloadWindow', title: 'Reload Window', category: 'Developer', run: () => location.reload() },
         { id: 'workbench.action.showStartupPerformance', title: 'Startup Performance', category: 'Developer', run: () => newUntitledFile('markdown', startupReport()) },
         {
@@ -365,7 +363,7 @@ export function registerWorkbenchCommands(): void {
                 const name = input ? inputTitle(input) : '';
                 const title = [name, ws?.name].filter(Boolean).join(' - ') || 'Tiny VSC';
                 document.title = title;
-                if (isTauri) void getCurrentWindow().setTitle(title);
+                if (isDesktop) void desktop().Window.SetTitle(title);
             }),
         );
     });
