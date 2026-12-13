@@ -93,6 +93,9 @@ func startConsoleProcess(cmd *exec.Cmd, console windows.Handle) (windows.Handle,
 	}
 	startup := windows.StartupInfoEx{ProcThreadAttributeList: attrs.List()}
 	startup.Cb = uint32(unsafe.Sizeof(startup))
+	// Explicit null handles let ConPTY attach its own streams even when the
+	// editor's standard handles are redirected to files or pipes.
+	startup.Flags = windows.STARTF_USESTDHANDLES
 	env := cmd.Environ() // Keep only the final value of each case-insensitive key.
 	slices.Sort(env)
 	var block []uint16
