@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { toLanguageConfiguration } from './languageConfiguration';
 import { parseJsonc, parsePlist } from './parse';
-import { parseSnippets } from './snippetFile';
+import { parseSnippets, snippetPrefixLength } from './snippetFile';
 
 describe('toLanguageConfiguration', () => {
     test('converts VS Code language-configuration.json to Monaco types', () => {
@@ -58,6 +58,27 @@ describe('parseSnippets', () => {
         expect(snippets[0].languages).toBeUndefined();
         expect(snippets[1].languages).toEqual(['javascript', 'typescript']);
         expect(snippets[2].prefixes).toEqual(['NoPrefix']);
+    });
+});
+
+describe('snippetPrefixLength', () => {
+    const prefix = 'markdownlint-disable';
+
+    test('unrelated words do not match an empty suffix or the last letter of a word', () => {
+        expect(snippetPrefixLength('tes', 3, prefix)).toBeUndefined();
+        expect(snippetPrefixLength('a program', 7, prefix)).toBeUndefined();
+        expect(snippetPrefixLength('test.', 0, prefix)).toBeUndefined();
+    });
+
+    test('replaces the typed prefix including punctuation, without consuming surrounding text', () => {
+        expect(snippetPrefixLength('(Mark', 4, prefix)).toBe(4);
+        expect(snippetPrefixLength('  markdownlint-d', 1, prefix)).toBe('markdownlint-d'.length);
+        expect(snippetPrefixLength('!', 0, '!important')).toBe(1);
+    });
+
+    test('manual completion can list snippets without a prefix', () => {
+        expect(snippetPrefixLength('', 0, prefix)).toBe(0);
+        expect(snippetPrefixLength('text ', 0, prefix)).toBe(0);
     });
 });
 

@@ -31,6 +31,19 @@ describe('registerSettings', () => {
 });
 
 describe('registerLanguageDefaults', () => {
+    test('quick suggestion shorthand applies to all token types without changing other languages', () => {
+        const original = setting('editor.quickSuggestions');
+        for (const value of [false, 'on']) {
+            const dispose = registerLanguageDefaults('testlang', { 'editor.quickSuggestions': value });
+            try {
+                expect(setting('editor.quickSuggestions', 'testlang')).toEqual({ other: value, comments: value, strings: value });
+                expect(setting('editor.quickSuggestions', 'javascript')).toEqual(original);
+            } finally {
+                dispose();
+            }
+        }
+    });
+
     test('overlapping language defaults disposed in either order leave the newest live one, then the schema default', () => {
         for (const order of ORDERS) {
             const disposers = { first: registerLanguageDefaults('testlang', { 'editor.wordWrap': 'on' }), second: registerLanguageDefaults('testlang', { 'editor.wordWrap': 'bounded' }) };

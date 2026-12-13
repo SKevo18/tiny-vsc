@@ -77,9 +77,9 @@ async function resolveSide(side: DiffSide, languageHint: string): Promise<Resolv
     return { model, editable: false, release: () => model.dispose() };
 }
 
-function diffOptions(): monaco.editor.IDiffEditorConstructionOptions {
+function diffOptions(languageId?: string): monaco.editor.IDiffEditorConstructionOptions {
     return {
-        ...editorOptions(),
+        ...editorOptions(languageId),
         renderSideBySide: setting<boolean>('diffEditor.renderSideBySide'),
         ignoreTrimWhitespace: setting<boolean>('diffEditor.ignoreTrimWhitespace'),
         hideUnchangedRegions: { enabled: setting<boolean>('diffEditor.hideUnchangedRegions.enabled') },
@@ -88,6 +88,14 @@ function diffOptions(): monaco.editor.IDiffEditorConstructionOptions {
         enableSplitViewResizing: true,
         useInlineViewWhenSpaceIsLimited: true,
     };
+}
+
+function watchDiffOptions(editor: monaco.editor.IStandaloneDiffEditor, inline: () => boolean) {
+    const modified = editor.getModifiedEditor();
+    const update = () => editor.updateOptions({ ...diffOptions(modified.getModel()?.getLanguageId()), renderSideBySide: !inline() });
+    modified.onDidChangeModel(update);
+    modified.onDidChangeModelLanguage(update);
+    return bus.configChanged.on(update);
 }
 
 export function DiffEditorView(props: { input: DiffInput; visible: boolean }) {
@@ -104,7 +112,7 @@ export function DiffEditorView(props: { input: DiffInput; visible: boolean }) {
 
     onMount(() => {
         editor = monaco.editor.createDiffEditor(container, diffOptions());
-        const offConfig = bus.configChanged.on(() => editor?.updateOptions({ ...diffOptions(), renderSideBySide: !inline() }));
+        const offConfig = watchDiffOptions(editor, inline);
         onCleanup(() => {
             offConfig();
             editor?.setModel(null);

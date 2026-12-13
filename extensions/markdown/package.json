@@ -13,5 +13,12 @@
     "main": "./src/index.ts",
     "activationEvents": [
         "*"
-    ]
+    ],
+    "contributes": {
+        "configurationDefaults": {
+            "[markdown]": {
+                "editor.quickSuggestions": { "other": "off", "comments": "off", "strings": "off" }
+            }
+        }
+    }
 }

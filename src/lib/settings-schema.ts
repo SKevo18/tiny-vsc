@@ -5,6 +5,8 @@ export interface SettingSchema {
     description: string;
     type: 'string' | 'number' | 'boolean' | 'object' | 'array' | 'null';
     enum?: string[];
+    /** Scalar types accepted as a shorthand for setting every field of an object. */
+    shorthand?: ('boolean' | 'string')[];
 }
 
 const s = (type: SettingSchema['type'], value: unknown, description: string, values?: string[]): SettingSchema => ({ type, default: value, description, enum: values });
@@ -43,6 +45,12 @@ export const SETTINGS: Record<string, SettingSchema> = {
     'editor.stickyScroll.enabled': s('boolean', true, 'Keep enclosing scopes pinned at the top.'),
     'editor.unicodeHighlight.ambiguousCharacters': s('boolean', false, 'Highlight ambiguous characters.'),
     'editor.unicodeHighlight.invisibleCharacters': s('boolean', false, 'Highlight invisible characters.'),
+    'editor.quickSuggestions': {
+        ...s('object', { other: 'offWhenInlineCompletions', comments: 'off', strings: 'off' }, 'Show suggestions automatically while typing in code, comments and strings.'),
+        shorthand: ['boolean', 'string'],
+    },
+    'editor.snippetSuggestions': s('string', 'inline', 'Where snippets appear in suggestions.', ['top', 'bottom', 'inline', 'none']),
+    'editor.suggest.showSnippets': s('boolean', true, 'Show snippets in the suggestions list.'),
     'editor.suggest.insertMode': s('string', 'insert', 'How completions insert.', ['insert', 'replace']),
     'editor.inlayHints.enabled': s('string', 'on', 'Inlay hints.', ['on', 'off', 'onUnlessPressed', 'offUnlessPressed']),
     'editor.linkedEditing': s('boolean', false, 'Rename matching HTML tags together.'),
@@ -180,7 +188,8 @@ export function registerSettings(schemas: Record<string, SettingSchema>): Dispos
 export function settingsJsonSchema(): object {
     const properties: Record<string, object> = {};
     for (const [key, schema] of Object.entries(SETTINGS)) {
-        properties[key] = { type: schema.type, default: schema.default, description: schema.description, ...(schema.enum ? { enum: schema.enum } : {}) };
+        const type = schema.shorthand ? [schema.type, ...schema.shorthand] : schema.type;
+        properties[key] = { type, default: schema.default, description: schema.description, ...(schema.enum ? { enum: schema.enum } : {}) };
     }
     return { type: 'object', properties, patternProperties: { '^\\[.*\\]$': { type: 'object', properties } }, additionalProperties: true };
 }

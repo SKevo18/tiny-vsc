@@ -9,6 +9,20 @@ export interface Snippet {
     languages?: string[];
 }
 
+/**
+ * How much text to replace before the cursor. A prefix can span punctuation (e.g. `markdownlint-d`),
+ * but must cover the whole current word. Only offer all snippets at line start or after whitespace.
+ */
+export function snippetPrefixLength(before: string, wordLength: number, prefix: string): number | undefined {
+    if (!before || /\s$/.test(before)) return 0;
+    const min = Math.max(1, wordLength);
+    const lower = prefix.toLowerCase();
+    for (let length = Math.min(before.length, prefix.length); length >= min; length--) {
+        if (lower.startsWith(before.slice(-length).toLowerCase())) return length;
+    }
+    return undefined;
+}
+
 function lines(value: unknown): string | undefined {
     if (typeof value === 'string') return value;
     if (Array.isArray(value)) return value.filter((line) => typeof line === 'string').join('\n');

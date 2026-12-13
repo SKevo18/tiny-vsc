@@ -60,10 +60,16 @@ export function setting<T>(key: string, languageId?: string): T {
         if (defaults) candidates.push(lookup(defaults, key));
     }
     for (const layer of layers) candidates.push(lookup(layer, key));
-    const fallback = SETTINGS[key]?.default;
-    if (SETTINGS[key]?.type === 'object' && isObject(fallback)) {
+    const schema = SETTINGS[key];
+    const fallback = schema?.default;
+    if (schema?.type === 'object' && isObject(fallback)) {
         const merged: SettingsObject = { ...fallback };
-        for (const candidate of candidates.toReversed()) if (isObject(candidate)) Object.assign(merged, candidate);
+        for (const candidate of candidates.toReversed()) {
+            if (isObject(candidate)) Object.assign(merged, candidate);
+            else if (schema.shorthand?.some((type) => typeof candidate === type)) {
+                for (const field of Object.keys(fallback)) merged[field] = candidate;
+            }
+        }
         return merged as T;
     }
     const found = candidates.find((c) => c !== undefined);

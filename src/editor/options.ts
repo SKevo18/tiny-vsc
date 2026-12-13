@@ -31,7 +31,12 @@ export function editorOptions(languageId?: string): monaco.editor.IEditorOptions
             ambiguousCharacters: get<boolean>('editor.unicodeHighlight.ambiguousCharacters'),
             invisibleCharacters: get<boolean>('editor.unicodeHighlight.invisibleCharacters'),
         },
-        suggest: { insertMode: get<'insert' | 'replace'>('editor.suggest.insertMode') },
+        quickSuggestions: get<monaco.editor.IQuickSuggestionsOptions>('editor.quickSuggestions'),
+        snippetSuggestions: get<'top' | 'bottom' | 'inline' | 'none'>('editor.snippetSuggestions'),
+        suggest: {
+            insertMode: get<'insert' | 'replace'>('editor.suggest.insertMode'),
+            showSnippets: get<boolean>('editor.suggest.showSnippets'),
+        },
         inlayHints: { enabled: get<'on' | 'off' | 'onUnlessPressed' | 'offUnlessPressed'>('editor.inlayHints.enabled') },
         linkedEditing: get<boolean>('editor.linkedEditing'),
         scrollBeyondLastLine: get<boolean>('editor.scrollBeyondLastLine'),
