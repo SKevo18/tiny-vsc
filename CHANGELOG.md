@@ -3,6 +3,20 @@
 All notable changes to Tiny VSC are listed here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.0] - 2026-12-13
+
+### Features
+
+- Run Tiny VSC on Wails 3 and Go
+
+### Bug fixes
+
+- **terminal**: Keep redirected parent streams out of Windows terminals
+
+### Maintenance
+
+- Ship the Wails desktop app as Tiny VSC
+
 ## [0.1.17] - 2026-12-13
 
 ### Bug fixes
