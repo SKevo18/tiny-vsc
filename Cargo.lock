@@ -5009,7 +5009,7 @@ dependencies = [
 
 [[package]]
 name = "tiny-vsc"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -5030,7 +5030,7 @@ dependencies = [
 
 [[package]]
 name = "tiny-vsc-core"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -5062,7 +5062,7 @@ dependencies = [
 
 [[package]]
 name = "tiny-vsc-web"
-version = "0.1.16"
+version = "0.1.17"
 dependencies = [
  "anyhow",
  "axum",

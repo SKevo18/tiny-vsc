@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/tiny-vsc-core", "crates/tiny-vsc-web", "src-tauri"]
 
 [workspace.package]
-version = "0.1.16"
+version = "0.1.17"
 edition = "2024"
 license = "MIT"
 authors = ["Kevin Svitač <kevin@svit.ac>"]
