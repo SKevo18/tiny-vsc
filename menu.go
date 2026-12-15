@@ -13,9 +13,16 @@ type recentEntry struct {
 func (e *Editor) command(menu *application.Menu, label, id string) {
 	menu.Add(label).OnClick(func(*application.Context) {
 		if win := e.focused(); win != nil {
+			if id == "workbench.action.openRecent" && win.IsMinimised() {
+				bringForward(win)
+			}
 			send(win, "menu", id)
-		} else if id == "workbench.action.newWindow" || id == "workbench.action.files.openFolder" || id == "workbench.action.openRecent" {
+		} else if id == "workbench.action.newWindow" {
 			e.openWindow("")
+		} else if id == "workbench.action.files.openFolder" || id == "workbench.action.openRecent" {
+			e.openMu.Lock()
+			defer e.openMu.Unlock()
+			e.createWindow("", nil, id)
 		}
 	})
 }
@@ -125,8 +132,8 @@ func (e *Editor) toolMenus(menu *application.Menu) {
 	e.command(term, "Split Terminal", "workbench.action.terminal.split")
 	term.AddSeparator()
 	e.command(term, "Run Task...", "workbench.action.tasks.runTask")
-	window := menu.AddSubmenu("Window")
-	window.AddRole(application.Minimise).AddRole(application.Zoom)
+	menu.AddRole(application.WindowMenu)
+	window := menu.FindByRole(application.WindowMenu).GetSubmenu()
 	window.AddSeparator()
 	// Wails' CloseWindow role reserves Cmd+W, which the editor uses to close a tab.
 	e.command(window, "Close Window", "workbench.action.closeWindow")
@@ -135,19 +142,23 @@ func (e *Editor) toolMenus(menu *application.Menu) {
 	e.command(help, "Tiny VSC on GitHub", "workbench.action.openRepository")
 }
 
-func (e *Editor) updateRecent(folders, files []recentEntry) {
+func (e *Editor) updateRecent(win application.Window, folders, files []recentEntry) {
 	if e.recent == nil {
 		return
 	}
-	paths := make([]string, len(folders))
-	for i, entry := range folders {
-		paths[i] = entry.Path
-	}
-	mac.Recent(paths)
 	application.InvokeAsync(func() {
-		e.recent.Clear()
+		if current := e.app.Window.Current(); current != nil && current != win {
+			return
+		}
+		paths := make([]string, len(folders))
+		for i, entry := range folders {
+			paths[i] = entry.Path
+		}
+		mac.Recent(paths)
+		e.recent.Destroy()
 		e.populateRecent(folders, files)
-		e.recent.Update()
+		// Wails attaches only the root menu. Updating the submenu alone creates a detached NSMenu.
+		e.app.Menu.GetApplicationMenu().Update()
 	})
 }
 

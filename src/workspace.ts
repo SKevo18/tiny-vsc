@@ -4,7 +4,7 @@ import { nativeFileDialog } from './lib/fileDialogs';
 import { basename } from './lib/paths';
 import { call, isDesktop, launch, windowCommand } from './lib/rpc';
 import { loadWorkspaceSettings, setting } from './lib/settings';
-import { loadState, saveState } from './lib/storage';
+import { loadState } from './lib/storage';
 
 export interface Workspace {
     root: string;
@@ -19,7 +19,6 @@ export function workspaceRoot(): string | undefined {
 }
 
 const FOLDER_KEY = 'tiny-vsc.folder';
-const MAX_RECENT = 30;
 
 /** Globs excluded from quick open and the file index, from `files.exclude` and `search.exclude`. */
 export function indexExcludes(): string[] {
@@ -53,11 +52,8 @@ export async function initialFolder(): Promise<string | null> {
 export async function openWorkspace(path: string): Promise<void> {
     const { root } = await call<{ root: string }>('workspace.open', { root: path, index: { excludes: indexExcludes(), useIgnoreFiles: setting<boolean>('search.useIgnoreFiles') } });
     await loadWorkspaceSettings(root);
+    await call('store.recordWorkspace', { root }).catch((err: unknown) => console.error('cannot save recent folders', err));
     setWorkspace({ root, name: basename(root) });
-    saveState('lastWorkspace', root);
-    const recent = await loadState<string[]>('recentWorkspaces', []);
-    // The native Dock menu reads the same list from the store.
-    saveState('recentWorkspaces', [root, ...recent.filter((r) => r !== root)].slice(0, MAX_RECENT));
 }
 
 /** Rebuilds the file index, for example after `files.exclude` changed. */
@@ -66,8 +62,9 @@ export async function reindexWorkspace(): Promise<void> {
     if (root) await call('index.build', { root, options: { excludes: indexExcludes(), useIgnoreFiles: setting<boolean>('search.useIgnoreFiles') } });
 }
 
-export function recentWorkspaces(): Promise<string[]> {
-    return loadState<string[]>('recentWorkspaces', []);
+export async function recentWorkspaces(): Promise<string[]> {
+    // Other windows can change this list without touching this window's state cache.
+    return (await call<string[] | null>('store.get', { key: 'recentWorkspaces' })) ?? [];
 }
 
 /**
@@ -75,6 +72,7 @@ export function recentWorkspaces(): Promise<string[]> {
  * window shows brings that window forward instead, like VS Code.
  */
 export async function switchWorkspace(path: string | null): Promise<void> {
+    if (path && path === workspaceRoot()) return;
     if (path && isDesktop && (await windowCommand<boolean>('focus_folder_window', { folder: path }))) return;
     sessionStorage.setItem(FOLDER_KEY, path ?? '');
     location.reload();

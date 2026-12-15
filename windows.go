@@ -17,6 +17,7 @@ import (
 
 type windowState struct {
 	root                      string
+	startupCommand            string
 	pending                   []string
 	bells                     map[uint32]bool
 	ready, closing, confirmed bool
@@ -29,7 +30,7 @@ type startup struct {
 	WebviewBase string `json:"webviewBase"`
 }
 
-func (e *Editor) createWindow(folder string, files []string) {
+func (e *Editor) createWindow(folder string, files []string, command string) {
 	label := "main"
 	if e.next != 0 {
 		label = "window-" + strconv.Itoa(e.next)
@@ -40,7 +41,7 @@ func (e *Editor) createWindow(folder string, files []string) {
 	startURL := "/#tiny-vsc=" + strings.ReplaceAll(url.QueryEscape(string(init)), "+", "%20")
 	root := canonical(folder)
 	e.mu.Lock()
-	e.windows[label] = &windowState{root: root, pending: files, bells: make(map[uint32]bool)}
+	e.windows[label] = &windowState{root: root, startupCommand: command, pending: files, bells: make(map[uint32]bool)}
 	opts := e.appearance.options(label)
 	e.mu.Unlock()
 	opts.Name, opts.Title, opts.URL = label, "Tiny VSC", startURL
@@ -86,7 +87,7 @@ func (e *Editor) start() {
 	defer e.openMu.Unlock()
 	e.started = true
 	if len(e.launch) == 0 {
-		e.createWindow("", nil)
+		e.createWindow("", nil, "")
 	} else {
 		e.route(e.launch)
 	}
@@ -146,7 +147,7 @@ func (e *Editor) route(paths []string) {
 		}
 		e.mu.Unlock()
 		if !ok || state == nil {
-			e.createWindow("", paths)
+			e.createWindow("", paths, "")
 			continue
 		}
 		send(win, "open-files", nil)
@@ -162,7 +163,7 @@ func (e *Editor) openWindow(folder string) {
 
 func (e *Editor) openFolder(folder string) {
 	if folder == "" || !e.focusFolder(folder, "") {
-		e.createWindow(folder, nil)
+		e.createWindow(folder, nil, "")
 	}
 }
 
@@ -229,7 +230,7 @@ func (e *Editor) windowCommand(win application.Window, cmd string, raw json.RawM
 	case "set_window_background":
 		return nil, e.background(p.Color)
 	case "set_recent_menu":
-		e.updateRecent(p.Folders, p.Files)
+		e.updateRecent(win, p.Folders, p.Files)
 	case "ring_bell":
 		if !win.IsFocused() {
 			e.ring(label, p.Terminal)
@@ -262,6 +263,9 @@ func (e *Editor) windowCommand(win application.Window, cmd string, raw json.RawM
 			return files, nil
 		case "ready":
 			state.ready = true
+			command := state.startupCommand
+			state.startupCommand = ""
+			return command, nil
 		case "cancel_quit":
 			state.closing = false
 			e.quitting = false

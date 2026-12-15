@@ -1,4 +1,4 @@
-import { createEffect, createResource, createRoot, For, on, Show } from 'solid-js';
+import { createEffect, createRoot, For, on, Show } from 'solid-js';
 import { newUntitledFile, openEditor, pageInput } from '@/editor/editors';
 import { registerPage } from '@/editor/pages';
 import { executeCommand, getCommand, registerCommands } from '@/lib/commands';
@@ -8,8 +8,8 @@ import { appInfo } from '@/lib/platform';
 import { setting, updateSetting } from '@/lib/settings';
 import { layout } from '@/workbench/layout';
 import { Codicon, KeybindingLabel } from '@/workbench/ui';
-import { openRecentFolder } from '@/workbench/recent';
-import { recentWorkspaces, workspaceRoot } from '@/workspace';
+import { openRecentFolder, recentFolders } from '@/workbench/recent';
+import { workspaceRoot } from '@/workspace';
 
 interface StartAction {
     icon: string;
@@ -43,12 +43,14 @@ const FEATURES: { label: string; command?: string; keys?: string }[] = [
 ];
 
 function RecentList() {
-    const [recent] = createResource(recentWorkspaces);
     const home = appInfo().home;
     return (
-        <Show when={(recent() ?? []).length > 0} fallback={<p class="welcome-muted">You have no recent folders. Open a folder to start.</p>}>
+        <Show
+            when={recentFolders().length > 0}
+            fallback={!recentFolders.loading && <p class="welcome-muted">You have no recent folders. Open a folder to start.</p>}
+        >
             <ul class="welcome-recent">
-                <For each={recent()?.slice(0, 8)}>
+                <For each={recentFolders().slice(0, 8)}>
                     {(path) => (
                         <li>
                             <button type="button" class="welcome-link" onClick={(e) => openRecentFolder(path, e.metaKey || e.ctrlKey)} title={path}>

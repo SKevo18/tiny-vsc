@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -92,6 +93,63 @@ func TestConcurrentStatePersistsWithoutLosingKeys(t *testing.T) {
 	}
 	if New(paths).State("k0") != nil {
 		t.Fatal("flush resurrected a deleted key")
+	}
+}
+
+func TestRecentWorkspacesAcrossWindows(t *testing.T) {
+	paths := rpc.Paths{DataDir: t.TempDir()}
+	s := New(paths)
+	record := func(root string) {
+		req := fmt.Sprintf(`{"root":%q}`, root)
+		if _, err := s.Store(t.Context(), "recordWorkspace", json.RawMessage(req)); err != nil {
+			t.Error(err)
+		}
+	}
+	var wg sync.WaitGroup
+	for i := range 12 {
+		wg.Go(func() { record(fmt.Sprintf("/project-%d", i)) })
+	}
+	wg.Wait()
+	record("/project-4")
+	reopened := New(paths)
+	var recent []string
+	if err := json.Unmarshal(reopened.State("recentWorkspaces"), &recent); err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 12 || recent[0] != "/project-4" || string(reopened.State("lastWorkspace")) != `"/project-4"` {
+		t.Fatalf("reopened folders = %v, last = %s", recent, reopened.State("lastWorkspace"))
+	}
+	for i := range 12 {
+		if !slices.Contains(recent, fmt.Sprintf("/project-%d", i)) {
+			t.Fatalf("missing project %d in %v", i, recent)
+		}
+	}
+}
+
+func TestRecentWorkspaceLimitAndClear(t *testing.T) {
+	paths := rpc.Paths{DataDir: t.TempDir()}
+	s := New(paths)
+	for i := range 31 {
+		req := fmt.Sprintf(`{"root":"/folder-%d"}`, i)
+		if _, err := s.Store(t.Context(), "recordWorkspace", json.RawMessage(req)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var recent []string
+	if err := json.Unmarshal(New(paths).State("recentWorkspaces"), &recent); err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 30 || recent[0] != "/folder-30" || recent[29] != "/folder-1" {
+		t.Fatalf("recent folders = %v, want folder-30 through folder-1", recent)
+	}
+	if _, err := s.Store(t.Context(), "set", json.RawMessage(`{"key":"recentWorkspaces","value":[]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Store(t.Context(), "recordWorkspace", json.RawMessage(`{"root":"/next"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(New(paths).State("recentWorkspaces"), &recent); err != nil || !slices.Equal(recent, []string{"/next"}) {
+		t.Fatalf("after clearing and reopening: %v, %v", recent, err)
 	}
 }
 

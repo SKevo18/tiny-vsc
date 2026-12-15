@@ -36,7 +36,7 @@ Methods are `<namespace>.<method>`:
 | `dap` | `start {command, args, cwd, env}` (stdio adapter), `connect {host, port, spawn?}` (TCP adapter), `send {id, json}`, `stop {id}`, `freePort` |
 | `pty` | `spawn {cwd, cols, rows, shell?, args?, env?}`, `write {id, data}`, `resize`, `kill` |
 | `proc` | `run {command, args, cwd, stdin, timeoutMs}`, `which`, `env` |
-| `store` | `get`/`set`/`delete` (persisted UI state), `readConfig`/`writeConfig`/`configPath` (user settings files) |
+| `store` | `get`/`set`/`delete` (persisted UI state), `recordWorkspace {root}` (last folder and 30 most recent folders), `readConfig`/`writeConfig`/`configPath` (user settings files) |
 | `history` | `add`, `list`, `read` (local history of saved files) |
 | `extensions` | `list` (installed extensions with path and manifest, `%placeholders%` resolved), `installVsix {path}`, `installFromFolder {path}`, `uninstall {id}`, `openVsxSearch {query, offset, size}`, `openVsxDetails {namespace, name}`, `openVsxInstall {namespace, name, version?}`, `openVsxLatest {ids}` (the latest release of each id Open VSX knows, with its pre-release and deprecation flags), `controlList` (VS Code's malicious and deprecated extensions, cached for 4 hours), `vscodeInstalled` |
 

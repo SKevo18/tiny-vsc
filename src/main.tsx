@@ -85,7 +85,7 @@ async function boot() {
     mark('scripts');
     installDropGuard();
     installIconFont();
-    if (isDesktop) await windowCommand('ready');
+    const startupCommand = isDesktop ? await windowCommand<string>('ready') : '';
     await loadAppInfo();
     await loadUserConfig();
     mark('settings');
@@ -126,6 +126,7 @@ async function boot() {
     mark('editors');
     if (root) await loadRecentFiles(root);
     saveState('perf.lastBoot', finishStartup());
+    if (startupCommand) void executeCommand(startupCommand);
 }
 
 installLifecycle();

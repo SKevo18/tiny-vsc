@@ -54,7 +54,7 @@ Tiny VSC runs a SolidJS workbench and the Monaco editor on [Wails v3](https://wa
 **Workbench**
 
 - Integrated terminal (xterm.js on a native PTY) with splits, find, links, and a task runner for justfiles, package.json scripts, Makefiles, Cargo, Go and `.vscode/tasks.json`. The scrollbar marks each command that succeeded in green and each that failed in red, and each bell in blue. A bell in a window you are not looking at badges the Dock icon, like Terminal, so you see when an agent such as omp finishes a turn
-- One folder per window, like VS Code. Opening a folder that another window shows brings that window forward, and right-clicking the Dock icon opens a recent folder or an empty window
+- One folder per window. Right-click the Dock icon to switch windows, open a recent folder or start an empty window. Choose File > Open Recent > More... to search all recent folders
 - Settings and keyboard shortcuts editors, JSONC settings files with user and workspace layers, `when` clauses and chords. Default keys follow VS Code, with IntelliJ extras on free keys
 - Views can be hidden or reordered and move between the side bars and the panel. Sections resize, and the panel docks on any side
 - Built for macOS first. Linux and Windows builds draw their own title bar with a menu bar.

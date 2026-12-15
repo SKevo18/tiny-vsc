@@ -90,6 +90,7 @@ async function openRecent() {
         void openFolderInNewWindow(path);
     };
     const picked = await showQuickPick({
+        title: 'Open Recent',
         placeholder: `Select a folder to open (hold ${isMac ? 'Cmd' : 'Ctrl'} to open in a new window)`,
         items: recent.map((path) => ({
             label: basename(path),
@@ -357,9 +358,8 @@ export function registerWorkbenchCommands(): void {
     registerCommands([...quickCommands(), ...fileCommands(), ...editorCommands(), ...viewCommands(), ...layoutCommands(), ...preferenceCommands()]);
     createRoot(() => {
         createEffect(
-            on(activeInput, (input) => {
+            on([activeInput, workspace], ([input, ws]) => {
                 if (input?.kind === 'file') noteRecentFile(input.path);
-                const ws = workspace();
                 const name = input ? inputTitle(input) : '';
                 const title = [name, ws?.name].filter(Boolean).join(' - ') || 'Tiny VSC';
                 document.title = title;

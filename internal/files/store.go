@@ -88,11 +88,50 @@ func readUTF8(path string) (string, error) {
 	return string(data), nil
 }
 
+// Windows can open folders concurrently. Merge against the latest list under the same lock as the write.
+func (s *Service) recordWorkspace(root string) error {
+	const limit = 30
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+
+	var previous []string
+	if raw := s.state["recentWorkspaces"]; raw != nil {
+		if err := json.Unmarshal(raw, &previous); err != nil {
+			return err
+		}
+	}
+	recent := make([]string, 1, min(len(previous)+1, limit))
+	recent[0] = root
+	for _, path := range previous {
+		if path != root {
+			recent = append(recent, path)
+			if len(recent) == limit {
+				break
+			}
+		}
+	}
+	// Both values contain only strings, which always marshal.
+	s.state["lastWorkspace"], _ = json.Marshal(root)
+	s.state["recentWorkspaces"], _ = json.Marshal(recent)
+	return s.flushLocked()
+}
+
 var configName = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$`)
 
 // Store handles state and user configuration requests.
 func (s *Service) Store(_ context.Context, name string, p json.RawMessage) (any, error) {
 	switch name {
+	case "recordWorkspace":
+		var req struct {
+			Root string `json:"root"`
+		}
+		if err := rpc.Decode(p, &req); err != nil {
+			return nil, err
+		}
+		if req.Root == "" {
+			return nil, rpc.Fail("invalidParams", "missing root")
+		}
+		return nil, s.recordWorkspace(req.Root)
 	case "get", "set", "delete":
 		var req struct {
 			Key   *string         `json:"key"`
