@@ -3,6 +3,12 @@
 All notable changes to Tiny VSC are listed here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.1] - 2026-12-15
+
+### Bug fixes
+
+- **desktop**: Restore Dock window switching and the full Open Recent picker
+
 ## [0.2.0] - 2026-12-13
 
 ### Features
