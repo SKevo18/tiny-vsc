@@ -3,6 +3,13 @@
 All notable changes to Tiny VSC are listed here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.2] - 2026-12-18
+
+### Bug fixes
+
+- **terminal**: Paste absolute paths from dropped files and editor tabs
+- **editor**: Copy images at full resolution and show the next zoom action
+
 ## [0.2.1] - 2026-12-15
 
 ### Bug fixes
