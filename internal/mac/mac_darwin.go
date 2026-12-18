@@ -12,7 +12,6 @@ import "C"
 import (
 	"errors"
 	"math"
-	"runtime/cgo"
 	"strings"
 	"unsafe"
 
@@ -65,23 +64,6 @@ func Recent(folders []string) {
 // Badge shows the background terminal count, clearing the badge at zero.
 func Badge(count int) {
 	application.InvokeAsync(func() { C.tinyBadge(C.long(count)) })
-}
-
-// DroppedPaths resolves the file URLs on the drag pasteboard in drop order.
-func DroppedPaths() []string {
-	return application.InvokeSyncWithResult(func() []string {
-		paths := []string{}
-		h := cgo.NewHandle(&paths)
-		defer h.Delete()
-		C.tinyDroppedPaths(C.uintptr_t(h))
-		return paths
-	})
-}
-
-//export tinyDroppedPath
-func tinyDroppedPath(handle C.uintptr_t, path *C.char) {
-	paths := cgo.Handle(handle).Value().(*[]string)
-	*paths = append(*paths, C.GoString(path))
 }
 
 // StartDrag offers files for copying, using a PNG drawn at scale pixels per point.

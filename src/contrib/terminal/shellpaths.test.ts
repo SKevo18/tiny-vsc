@@ -1,5 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { quotePathForShell } from './shellpaths';
+import { droppedPathText, quotePathForShell } from './shellpaths';
+
+describe('droppedPathText', () => {
+    test('pastes ordered absolute paths as separate shell words without pressing Enter', () => {
+        expect(droppedPathText(['/repo/src/main.ts', "/tmp/it's $HOME.txt"], '/bin/zsh')).toBe("/repo/src/main.ts '/tmp/it'\\''s $HOME.txt'");
+        expect(droppedPathText(['C:\\My Files\\a.txt', '\\\\server\\share\\b.txt'], 'pwsh')).toBe("'C:\\My Files\\a.txt' \\\\server\\share\\b.txt");
+    });
+
+    test('rejects unresolved paths and terminal input embedded in a filename without pasting a partial list', () => {
+        for (const bad of ['main.ts', 'untitled:Untitled-1', '/tmp/a\nb', '/tmp/a\x1b[201~']) {
+            expect(droppedPathText(['/repo/ok', bad], 'bash')).toBeUndefined();
+        }
+    });
+});
 
 describe('quotePathForShell', () => {
     test('POSIX shells keep plain paths bare and single-quote the rest', () => {

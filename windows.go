@@ -47,9 +47,19 @@ func (e *Editor) createWindow(folder string, files []string, command string) {
 	opts.Name, opts.Title, opts.URL = label, "Tiny VSC", startURL
 	opts.MinWidth, opts.MinHeight = 640, 400
 	opts.DefaultContextMenuDisabled = true
+	opts.EnableFileDrop = true
 	opts.Frameless = runtime.GOOS != "darwin"
 	opts.Mac.TitleBar = application.MacTitleBarHidden
 	win := e.app.Window.NewWithOptions(opts)
+	win.OnWindowEvent(events.Common.WindowFilesDropped, func(ev *application.WindowEvent) {
+		ctx := ev.Context()
+		if target := ctx.DropTargetDetails(); target != nil {
+			send(win, "files-dropped", struct {
+				Target string   `json:"target"`
+				Paths  []string `json:"paths"`
+			}{target.Attributes["data-file-drop-target"], ctx.DroppedFiles()})
+		}
+	})
 	win.RegisterHook(events.Common.WindowClosing, func(ev *application.WindowEvent) { e.beforeClose(win, ev) })
 	win.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) { e.clearBells(label) })
 }
@@ -235,8 +245,6 @@ func (e *Editor) windowCommand(win application.Window, cmd string, raw json.RawM
 		if !win.IsFocused() {
 			e.ring(label, p.Terminal)
 		}
-	case "dropped_paths":
-		return mac.DroppedPaths(), nil
 	case "start_drag":
 		return nil, mac.StartDrag(win, p.Paths, p.Image, p.Scale)
 	case "quit_app":

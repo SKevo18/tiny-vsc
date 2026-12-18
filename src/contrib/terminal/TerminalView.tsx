@@ -2,14 +2,14 @@ import { createEffect, createSignal, For, onCleanup, onMount, Show, untrack } fr
 import { executeCommand } from '../../lib/commands';
 import { keybindingFor } from '../../lib/keybindings';
 import { showContextMenu } from '../../workbench/contextmenu';
-import { acceptPaths, draggedPaths } from '../../workbench/externalFiles';
+import { acceptPaths, droppedPaths, FILES_MIME, nativeDropTarget, TAB_PATH_MIME } from '../../workbench/externalFiles';
 import { isViewVisible } from '../../workbench/layout';
 import { notify } from '../../workbench/notifications';
 import { Sash } from '../../workbench/Sash';
 import { Codicon } from '../../workbench/ui';
 import { FindWidget } from './FindWidget';
 import type { TerminalInstance } from './instance';
-import { quotePathForShell } from './shellpaths';
+import { droppedPathText } from './shellpaths';
 import { activeGroup, activeTerminal, allTerminals, createTerminal, groups, killTerminal, revealTerminal, shellOf, type TerminalGroup } from './state';
 
 const MIN_PANE_WIDTH = 80;
@@ -32,23 +32,30 @@ function terminalMenu(event: MouseEvent, instance: TerminalInstance) {
     ]);
 }
 
-/** Pastes the paths of files and explorer entries dropped on a terminal at its cursor, quoted for its shell, like Cmd+V. */
-function pasteDropped(event: DragEvent, instance: TerminalInstance): void {
-    void draggedPaths(event).then((paths) => {
-        if (paths.length === 0) {
-            notify.warn('Tiny VSC cannot tell where the dropped files are, so it cannot paste them.');
-            return;
-        }
-        instance.term.paste(paths.map((path) => quotePathForShell(path, shellOf(instance))).join(' '));
-        revealTerminal(instance);
-    });
-}
-
 function TerminalPane(props: { instance: TerminalInstance; first: boolean }) {
     let slot!: HTMLDivElement;
     const [dropping, setDropping] = createSignal(false);
-    // A terminal whose process exited closes on input, so it leaves drops to the window.
-    const takes = (event: DragEvent) => !props.instance.exited() && acceptPaths(event);
+    const paste = (paths: string[]) => {
+        const instance = props.instance;
+        // A terminal whose process exited closes on input, including a late native drop.
+        if (instance.exited()) return;
+        const text = droppedPathText(paths, shellOf(instance));
+        if (!text) {
+            notify.warn('Tiny VSC cannot paste these files as absolute paths in the terminal.');
+            return;
+        }
+        instance.term.paste(text);
+        revealTerminal(instance);
+    };
+    const target = nativeDropTarget(paste);
+    const takes = (event: DragEvent) => {
+        if (props.instance.exited()) return false;
+        if (acceptPaths(event)) return true;
+        if (!event.dataTransfer?.types.includes(TAB_PATH_MIME)) return false;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        return true;
+    };
     onMount(() => {
         slot.append(props.instance.host);
         props.instance.attach();
@@ -62,12 +69,16 @@ function TerminalPane(props: { instance: TerminalInstance; first: boolean }) {
             classList={{ first: props.first, active: activeTerminal() === props.instance, dropping: dropping() }}
             style={{ flex: `${props.instance.weight()} 1 0` }}
             data-terminal-key={props.instance.key}
+            data-file-drop-target={props.instance.exited() ? undefined : target}
             onContextMenu={(e) => terminalMenu(e, props.instance)}
             onDragOver={(e) => takes(e) && setDropping(true)}
             onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget as Node | null) || setDropping(false)}
             onDrop={(e) => {
                 setDropping(false);
-                if (takes(e)) pasteDropped(e, props.instance);
+                if (!takes(e)) return;
+                const tab = e.dataTransfer?.getData(TAB_PATH_MIME);
+                const entries = e.dataTransfer?.getData(FILES_MIME);
+                paste(tab ? [tab] : entries ? JSON.parse(entries) : droppedPaths(e));
             }}
         >
             <div class="terminal-slot" ref={slot} />

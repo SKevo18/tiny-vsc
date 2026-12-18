@@ -1,3 +1,4 @@
+import { onCleanup } from 'solid-js';
 import { openFile } from '../editor/editors';
 import { errorMessage } from '../lib/format';
 import { basename, filePathsFromUriList } from '../lib/paths';
@@ -9,9 +10,24 @@ import { notify } from './notifications';
 /** Explorer entries dragged within the window, as a JSON list of paths. On macOS they drag as real files instead. */
 export const FILES_MIME = 'application/x-tiny-vsc-files';
 
-/** Whether a drag carries files, from Finder or dragged out of the explorer. */
+/** File tabs offer a path to terminals, but must not act like movable Explorer entries. */
+export const TAB_PATH_MIME = 'application/x-tiny-vsc-tab-path';
+
+const nativeTargets = new Map<string, (paths: string[]) => void>();
+let nextTarget = 1;
+
+/** Wails snapshots this attribute on the closest target at drop time, before the window event comes back. */
+export function nativeDropTarget(drop: (paths: string[]) => void): string | undefined {
+    if (!isDesktop) return undefined;
+    const id = String(nextTarget++);
+    nativeTargets.set(id, drop);
+    onCleanup(() => nativeTargets.delete(id));
+    return id;
+}
+
+/** Desktop file drops belong to Wails, including the DOM events WebView2 uses to resolve paths. */
 export function carriesFiles(event: DragEvent): boolean {
-    return event.dataTransfer?.types.includes('Files') ?? false;
+    return !isDesktop && (event.dataTransfer?.types.includes('Files') ?? false);
 }
 
 /**
@@ -25,15 +41,9 @@ export function acceptFiles(event: DragEvent): boolean {
     return true;
 }
 
-/**
- * The paths of the files dropped in `event`. WebKit hands the page dropped files without their paths, so they come
- * from the drop's URI list or, on macOS, from the drag pasteboard. The event's data is gone once its handler
- * returns, so call this in the drop handler before anything else awaits.
- */
-export function droppedPaths(event: DragEvent): Promise<string[]> {
-    const listed = filePathsFromUriList(event.dataTransfer?.getData('text/uri-list') ?? '');
-    if (listed.length > 0 || !isDesktop) return Promise.resolve(listed);
-    return windowCommand<string[]>('dropped_paths');
+/** Browser mode only has absolute paths when the drag includes file URLs. */
+export function droppedPaths(event: DragEvent): string[] {
+    return filePathsFromUriList(event.dataTransfer?.getData('text/uri-list') ?? '');
 }
 
 /** Takes a drag of explorer entries or of files from outside, for targets that take their paths. */
@@ -42,12 +52,6 @@ export function acceptPaths(event: DragEvent): boolean {
     if (!event.dataTransfer?.types.includes(FILES_MIME)) return false;
     event.preventDefault();
     return true;
-}
-
-/** The paths of the explorer entries or files dropped in `event`. Like {@link droppedPaths}, call it before anything awaits. */
-export function draggedPaths(event: DragEvent): Promise<string[]> {
-    const entries = event.dataTransfer?.getData(FILES_MIME);
-    return entries ? Promise.resolve(JSON.parse(entries) as string[]) : droppedPaths(event);
 }
 
 /** Opens dropped files as editors in `groupId`, or the active group, and dropped folders in new windows. */
@@ -67,10 +71,7 @@ export async function openDropped(paths: string[], groupId?: number): Promise<vo
     }
 }
 
-/**
- * Whether dragging explorer entries makes a real file drag, which other apps can take. A drag back into the window
- * then arrives as a file drop, and only macOS tells the page where dropped files are.
- */
+/** Only macOS supports dragging Explorer entries out to other apps. */
 export const nativeFileDrag = isDesktop && isMac;
 
 /** A label like a selected list row, as PNG bytes at the screen's pixel density. */
@@ -116,6 +117,14 @@ function editable(target: EventTarget | null): boolean {
  * where no view takes them open in the active group. Other drops go nowhere unless a text field takes them.
  */
 export function installDropGuard(): void {
+    if (isDesktop) {
+        // The root takes drops outside a view. Never redirect a drop if its original view has since closed.
+        document.documentElement.dataset.fileDropTarget = '';
+        onWindowEvent<{ target: string; paths: string[] }>('files-dropped', ({ target, paths }) => {
+            if (target === '') void openDropped(paths);
+            else nativeTargets.get(target)?.(paths);
+        });
+    }
     window.addEventListener('dragover', (event) => {
         if (event.defaultPrevented || !event.dataTransfer || acceptFiles(event) || editable(event.target)) return;
         event.preventDefault();
@@ -125,7 +134,7 @@ export function installDropGuard(): void {
         if (event.defaultPrevented) return;
         if (carriesFiles(event)) {
             event.preventDefault();
-            void droppedPaths(event).then((paths) => openDropped(paths));
+            void openDropped(droppedPaths(event));
         } else if (!editable(event.target)) {
             event.preventDefault();
         }

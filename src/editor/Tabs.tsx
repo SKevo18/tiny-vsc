@@ -4,10 +4,10 @@ import { copyToClipboard } from '../lib/clipboard';
 import { executeCommand } from '../lib/commands';
 import { keybindingFor } from '../lib/keybindings';
 import { menuActions, menuItems, resourceContext } from '../lib/menus';
-import { basename, dirname, relative } from '../lib/paths';
+import { basename, dirname, isAbsolute, relative } from '../lib/paths';
 import { type MenuItem, showContextMenu } from '../workbench/contextmenu';
 import { Codicon, FileIcon, Toolbar } from '../workbench/ui';
-import { acceptFiles, carriesFiles, droppedPaths, openDropped } from '../workbench/externalFiles';
+import { acceptFiles, carriesFiles, droppedPaths, openDropped, TAB_PATH_MIME } from '../workbench/externalFiles';
 import { workspaceRoot } from '../workspace';
 import { getDocument } from './documents';
 import { activateInput, closeEditor, closeEditors, type EditorGroup, type EditorInput, inputPath, inputTitle, moveEditor, pinEditor, splitGroup } from './editors';
@@ -63,7 +63,12 @@ function Tab(props: { group: EditorGroup; input: EditorInput; index: number; des
             classList={{ active: active(), preview: preview(), dirty: dirty(), 'drop-target': dropTarget() }}
             title={inputPath(props.input) ?? (props.input.kind === 'virtual' ? props.input.uri : props.input.kind === 'webview' && props.input.resource ? props.input.resource : inputTitle(props.input))}
             draggable={true}
-            onDragStart={(e) => e.dataTransfer?.setData(TAB_MIME, JSON.stringify({ groupId: props.group.id, inputId: props.input.id }))}
+            onDragStart={(e) => {
+                if (!e.dataTransfer) return;
+                e.dataTransfer.setData(TAB_MIME, JSON.stringify({ groupId: props.group.id, inputId: props.input.id }));
+                const path = inputPath(props.input);
+                if (path && isAbsolute(path)) e.dataTransfer.setData(TAB_PATH_MIME, path);
+            }}
             onDragOver={(e) => {
                 if (!e.dataTransfer?.types.includes(TAB_MIME)) return;
                 e.preventDefault();
@@ -154,7 +159,7 @@ export function TabBar(props: { group: EditorGroup }) {
                 onDrop={(e) => {
                     if (carriesFiles(e)) {
                         e.preventDefault();
-                        void droppedPaths(e).then((paths) => openDropped(paths, props.group.id));
+                        void openDropped(droppedPaths(e), props.group.id);
                         return;
                     }
                     const data = e.dataTransfer?.getData(TAB_MIME);

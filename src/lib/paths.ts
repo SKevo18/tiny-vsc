@@ -1,5 +1,9 @@
 /** Path helpers that accept both `/` and `\` separators. Paths are kept in native form. */
 
+export function isAbsolute(path: string): boolean {
+    return path.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(path) || path.startsWith('\\\\');
+}
+
 export function sep(path: string): string {
     return path.includes('\\') && !path.includes('/') ? '\\' : '/';
 }

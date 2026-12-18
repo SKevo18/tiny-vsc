@@ -32,7 +32,8 @@
 }
 
 /* Above xterm's layers and the find widget. */
-.terminal-pane.dropping::after {
+.terminal-pane.dropping::after,
+.terminal-pane.file-drop-target-active::after {
     content: '';
     position: absolute;
     inset: 0;

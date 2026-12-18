@@ -12,7 +12,7 @@ import { pageComponent } from './pages';
 import { TAB_MIME, TabBar } from './Tabs';
 import { webviewEditorComponent } from './webviewEditors';
 import { Breadcrumbs } from './Breadcrumbs';
-import { acceptFiles, carriesFiles, droppedPaths, FILES_MIME, openDropped } from '../workbench/externalFiles';
+import { acceptFiles, carriesFiles, droppedPaths, FILES_MIME, nativeDropTarget, openDropped } from '../workbench/externalFiles';
 
 function Watermark() {
     const entries = () => [
@@ -68,7 +68,7 @@ function onDropFiles(event: DragEvent, group: EditorGroup) {
     }
     const files = event.dataTransfer?.getData(FILES_MIME);
     if (files) for (const path of JSON.parse(files) as string[]) void openFile(path, { groupId: group.id });
-    else if (carriesFiles(event)) void droppedPaths(event).then((paths) => openDropped(paths, group.id));
+    else if (carriesFiles(event)) void openDropped(droppedPaths(event), group.id);
 }
 
 /**
@@ -113,7 +113,12 @@ function EditorGroupView(props: { group: EditorGroup }) {
         return input && input.kind !== 'page' ? inputPath(input) : undefined;
     };
     return (
-        <div class="editor-group" classList={{ active: editorState.activeGroupId === props.group.id, empty: props.group.inputs.length === 0 }} onMouseDown={() => setActiveGroup(props.group.id)}>
+        <div
+            class="editor-group"
+            classList={{ active: editorState.activeGroupId === props.group.id, empty: props.group.inputs.length === 0 }}
+            data-file-drop-target={nativeDropTarget((paths) => void openDropped(paths, props.group.id))}
+            onMouseDown={() => setActiveGroup(props.group.id)}
+        >
             <Show when={props.group.inputs.length > 0}>
                 <TabBar group={props.group} />
             </Show>

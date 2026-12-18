@@ -10,7 +10,7 @@ import { type MenuItem, showContextMenu } from '../../workbench/contextmenu';
 import { decorationFor } from '../../workbench/decorations';
 import { Button, Codicon, EmptyState, FileIcon, ViewSection } from '../../workbench/ui';
 import { type ContainedView, registerSidebarView, registerView } from '../../workbench/views';
-import { acceptPaths, carriesFiles, droppedPaths, FILES_MIME, nativeFileDrag, startFileDrag } from '../../workbench/externalFiles';
+import { acceptPaths, carriesFiles, droppedPaths, FILES_MIME, nativeDropTarget, nativeFileDrag, startFileDrag } from '../../workbench/externalFiles';
 import { workspace } from '../../workspace';
 import { clipboard, commitEdit, compareSource, dropInto, editing, focused, moveInto, selection, setEditing, setFocused, setSelection, startCreate, startRename } from './actions';
 import { allCollapsed, collapseAll, ensureRoot, expandAll, loadChildren, type Row, revealPath, setExpanded, type TreeNode, tree, visibleRows } from './model';
@@ -127,10 +127,11 @@ interface DropFolder {
 
 /** Moves explorer entries dropped on a folder, or puts files dropped from outside into it. */
 function dropOnFolder(event: DragEvent, folder: string): void {
-    event.preventDefault();
+    if (!acceptPaths(event)) return;
+    event.stopPropagation();
     const data = event.dataTransfer?.getData(FILES_MIME);
     if (data) void moveInto(JSON.parse(data) as string[], folder);
-    else if (carriesFiles(event)) void droppedPaths(event).then((paths) => dropInto(paths, folder));
+    else if (carriesFiles(event)) void dropInto(droppedPaths(event), folder);
 }
 
 function TreeRow(props: { row: DisplayRow; onSelect: (path: string, event: MouseEvent) => void; drop: DropFolder }) {
@@ -165,6 +166,7 @@ function TreeRow(props: { row: DisplayRow; onSelect: (path: string, event: Mouse
             style={{ 'padding-left': `${row.depth * indent() + 8}px` }}
             title={[node.path, decoration()?.tooltip, ...entryIndicators(node).map((i) => i.title)].filter(Boolean).join('\n')}
             draggable={!renaming()}
+            data-file-drop-target={nativeDropTarget((paths) => void dropInto(paths, folder))}
             onDragStart={(e) => startEntryDrag(e, node.path)}
             onDragOver={(e) => {
                 if (!acceptPaths(e)) return;
@@ -173,7 +175,6 @@ function TreeRow(props: { row: DisplayRow; onSelect: (path: string, event: Mouse
                 props.drop.set(folder);
             }}
             onDrop={(e) => {
-                e.stopPropagation();
                 props.drop.set(undefined);
                 dropOnFolder(e, folder);
             }}
@@ -309,6 +310,7 @@ function FileTree(props: { root: string }) {
             role="tree"
             tabIndex={0}
             data-context="explorerFocus filesExplorerFocus"
+            data-file-drop-target={nativeDropTarget((paths) => void dropInto(paths, props.root))}
             onKeyDown={onKeyDown}
             onContextMenu={(e) => {
                 if (e.target === e.currentTarget) {

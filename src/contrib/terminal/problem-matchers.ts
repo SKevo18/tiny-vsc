@@ -1,3 +1,5 @@
+import { isAbsolute } from '../../lib/paths';
+
 export type Severity = 'error' | 'warning' | 'info' | 'hint';
 
 /** A `problemPattern` as tasks.json and `contributes.problemPatterns` write it. */
@@ -182,8 +184,6 @@ function toSeverity(value: string | undefined, fallback: Severity | undefined): 
     if (text.startsWith('hint') || text === 'h') return 'hint';
     return fallback ?? 'error';
 }
-
-const isAbsolute = (path: string) => path.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(path) || path.startsWith('\\\\');
 
 function joinPath(base: string, path: string): string {
     const parts = `${base.replace(/[\\/]+$/, '')}/${path.replace(/^\.[\\/]/, '')}`.split('/');

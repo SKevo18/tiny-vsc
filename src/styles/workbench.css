@@ -309,7 +309,9 @@
 }
 
 .file-tree.drop-target,
-.tree-row.drop-target {
+.tree-row.drop-target,
+.file-tree.file-drop-target-active,
+.tree-row.file-drop-target-active {
     background: var(--vscode-list-dropBackground);
 }
 
@@ -534,7 +536,8 @@ body.sash-dragging-h * {
     flex-direction: column;
 }
 
-.editor-content.dropping::after {
+.editor-content.dropping::after,
+.editor-group.file-drop-target-active > .editor-content::after {
     content: '';
     position: absolute;
     inset: 0;

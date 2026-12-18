@@ -88,21 +88,6 @@ void tinyBadge(long count) {
     }
 }
 
-void tinyDroppedPaths(uintptr_t handle) {
-    @autoreleasepool {
-        NSPasteboard *board = [NSPasteboard pasteboardWithName:NSPasteboardNameDrag];
-        for (NSURL *url in [board readObjectsForClasses:@[[NSURL class]] options:nil]) {
-            // Finder can provide file reference URLs rather than path URLs.
-            if (url.isFileURL) {
-                NSString *path = url.filePathURL.path;
-                if (path) {
-                    tinyDroppedPath(handle, (char *)path.UTF8String);
-                }
-            }
-        }
-    }
-}
-
 @interface TinyVSCFileDragSource : NSObject <NSDraggingSource>
 @end
 

@@ -15,9 +15,6 @@ func Install(onNew func(), onFolder func(string)) {}
 // Recent is only used by the macOS Dock menu.
 func Recent(folders []string) {}
 
-// DroppedPaths leaves drag handling to the embedded browser outside AppKit.
-func DroppedPaths() []string { return []string{} }
-
 // StartDrag reports that native file drags require AppKit.
 func StartDrag(window application.Window, paths []string, image []byte, scale float64) error {
 	return errors.New("dragging files out of a window needs macOS")
