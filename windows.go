@@ -245,6 +245,8 @@ func (e *Editor) windowCommand(win application.Window, cmd string, raw json.RawM
 		if !win.IsFocused() {
 			e.ring(label, p.Terminal)
 		}
+	case "copy_image":
+		return nil, mac.CopyImage(p.Image)
 	case "start_drag":
 		return nil, mac.StartDrag(win, p.Paths, p.Image, p.Scale)
 	case "quit_app":

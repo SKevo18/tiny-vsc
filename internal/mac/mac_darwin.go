@@ -66,6 +66,16 @@ func Badge(count int) {
 	application.InvokeAsync(func() { C.tinyBadge(C.long(count)) })
 }
 
+// CopyImage writes the viewer's full-resolution PNG to the system clipboard.
+func CopyImage(png []byte) error {
+	return application.InvokeSyncWithError(func() error {
+		if C.tinyCopyImage(unsafe.Pointer(unsafe.SliceData(png)), C.size_t(len(png))) == 0 {
+			return errors.New("cannot write PNG to the pasteboard")
+		}
+		return nil
+	})
+}
+
 // StartDrag offers files for copying, using a PNG drawn at scale pixels per point.
 func StartDrag(window application.Window, paths []string, image []byte, scale float64) error {
 	if len(paths) == 0 || len(image) == 0 || !(scale > 0) || math.IsInf(scale, 1) {

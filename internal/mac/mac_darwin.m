@@ -88,6 +88,16 @@ void tinyBadge(long count) {
     }
 }
 
+int tinyCopyImage(const void *bytes, size_t length) {
+    @autoreleasepool {
+        if (!length) return NO;
+        NSData *png = [NSData dataWithBytes:bytes length:length];
+        NSPasteboard *board = [NSPasteboard generalPasteboard];
+        [board clearContents];
+        return [board setData:png forType:NSPasteboardTypePNG];
+    }
+}
+
 @interface TinyVSCFileDragSource : NSObject <NSDraggingSource>
 @end
 
