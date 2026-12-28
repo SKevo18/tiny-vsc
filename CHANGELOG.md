@@ -3,6 +3,22 @@
 All notable changes to Tiny VSC are listed here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-12-28
+
+### Features
+
+- **problems**: Show a progress bar during a workspace scan
+- **problems**: Copy all problems and TODO comments as Markdown
+
+### Bug fixes
+
+- **editor**: Release a file opened with a double click when its tab closes
+- **problems**: Keep scanned problems until they are resolved or cleared
+
+### Maintenance
+
+- Check each macOS architecture on its own
+
 ## [0.2.2] - 2026-12-18
 
 ### Bug fixes
