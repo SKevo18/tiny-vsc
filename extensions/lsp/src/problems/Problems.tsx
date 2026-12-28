@@ -3,8 +3,9 @@ import { createMemo, createRoot, createSignal, Show } from 'solid-js';
 import { openFile } from '@/editor/editors';
 import { basename, dirname, relative, tildify } from '@/lib/paths';
 import { appInfo } from '@/lib/platform';
-import { Codicon, EmptyState, FileIcon, Highlighted, VirtualList } from '@/workbench/ui';
+import { Codicon, EmptyState, FileIcon, Highlighted, ProgressBar, VirtualList } from '@/workbench/ui';
 import { workspaceRoot } from '@/workspace';
+import { workspaceScanRunning } from './scan';
 import { type ProblemFile, problemCounts, problemFiles } from './store';
 
 type Row = { kind: 'file'; file: ProblemFile; count: number } | { kind: 'marker'; file: ProblemFile; marker: monaco.editor.IMarker };
@@ -139,6 +140,7 @@ export function ProblemsView() {
     const total = () => problemCounts().errors + problemCounts().warnings + problemCounts().infos;
     return (
         <div class="problems-view" data-context="problemsFocus">
+            <ProgressBar active={workspaceScanRunning()} />
             <div class="problems-filter">
                 <input class="input" placeholder="Filter (e.g. text, !exclude)" value={filter()} onInput={(e) => setFilter(e.currentTarget.value)} />
             </div>
