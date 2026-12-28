@@ -48,7 +48,8 @@ async function macOS(stage: string) {
         await compile(`${stage}/arm64`, 'arm64');
         await compile(`${stage}/amd64`, 'amd64');
         await $`lipo -create ${stage}/arm64 ${stage}/amd64 -output ${executable}`;
-        await $`lipo ${executable} -verify_arch arm64 x86_64`;
+        // The lipo of newer command line tools takes only one architecture here.
+        for (const arch of ['arm64', 'x86_64']) await $`lipo ${executable} -verify_arch ${arch}`;
     } else {
         await compile(executable);
     }
