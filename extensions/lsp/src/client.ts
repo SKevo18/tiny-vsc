@@ -55,9 +55,7 @@ export class LanguageClient {
     readonly onDidOpen = new Emitter<monaco.editor.ITextModel>();
     readonly onDidChange = new Emitter<monaco.editor.ITextModel>();
     readonly documents = new Map<string, OpenDocument>();
-    /** Fires after diagnostics of a file were published to the markers. */
-    readonly onDidPublishDiagnostics = new Emitter<{ uri: string; diagnostics: lsp.Diagnostic[] }>();
-    /** Sees published diagnostics first. Returning true keeps them out of the markers, for files the workspace scan opened. */
+    /** Sees published diagnostics first. Returning true keeps them out of the markers, for closed files with cached problems. */
     interceptDiagnostics?: (uri: string, diagnostics: lsp.Diagnostic[]) => boolean;
     capabilities: lsp.ServerCapabilities = {};
     watchers: FileWatcher[] = [];
@@ -188,7 +186,6 @@ export class LanguageClient {
         setDiagnostics(owner, uri, diagnostics);
         if (diagnostics.length > 0) this.#published.add(`${owner} ${uri}`);
         else this.#published.delete(`${owner} ${uri}`);
-        this.onDidPublishDiagnostics.fire({ uri, diagnostics });
     }
 
     #configuration(items: { section?: string; scopeUri?: string }[]) {

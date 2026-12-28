@@ -6,7 +6,8 @@ import { registerDecorationProvider } from '@/workbench/decorations';
 import { registerStatusItem } from '@/workbench/statusbar';
 import { registerPanelView } from '@/workbench/views';
 import { collapseAllProblems, ProblemsView, setShowErrors, setShowInfos, setShowWarnings, showErrors, showInfos, showWarnings } from './Problems';
-import { cancelWorkspaceScan, clearWorkspaceScan, hasWorkspaceScanResults, registerWorkspaceScan, scanWorkspace, workspaceScanRunning } from './scan';
+import { hasCachedProblems } from './cache';
+import { cancelWorkspaceScan, clearCachedProblems, registerWorkspaceScan, scanWorkspace, workspaceScanRunning } from './scan';
 import { installMarkerTracking, problemCounts, problemFiles, problemSeverity } from './store';
 
 function navigable(): { path: string; marker: monaco.editor.IMarker }[] {
@@ -73,9 +74,14 @@ export function registerProblems(): void {
             { icon: 'error', title: 'Show Errors', checked: showErrors, run: () => setShowErrors(!showErrors()) },
             { icon: 'warning', title: 'Show Warnings', checked: showWarnings, run: () => setShowWarnings(!showWarnings()) },
             { icon: 'info', title: 'Show Infos', checked: showInfos, run: () => setShowInfos(!showInfos()) },
-            { icon: 'checklist', title: 'Scan Workspace for Problems...', hidden: workspaceScanRunning, run: () => void scanWorkspace() },
+            {
+                icon: hasCachedProblems() ? 'refresh' : 'checklist',
+                title: hasCachedProblems() ? 'Rescan Workspace for Problems' : 'Scan Workspace for Problems...',
+                hidden: workspaceScanRunning,
+                run: () => void scanWorkspace(),
+            },
             { icon: 'debug-stop', title: 'Cancel Workspace Scan', hidden: () => !workspaceScanRunning(), run: cancelWorkspaceScan },
-            { icon: 'clear-all', title: 'Clear Workspace Scan', hidden: () => !hasWorkspaceScanResults(), run: clearWorkspaceScan },
+            { icon: 'clear-all', title: 'Clear Cached Problems', hidden: () => !hasCachedProblems(), run: clearCachedProblems },
             { icon: 'collapse-all', title: 'Collapse All', run: collapseAllProblems },
         ],
     });
