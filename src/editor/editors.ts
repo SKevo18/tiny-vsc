@@ -159,8 +159,12 @@ export function setActiveGroup(groupId: number): void {
 export async function openEditor(input: EditorInput, options: OpenOptions = {}): Promise<void> {
     let groupId = options.groupId ?? state.activeGroupId;
     if (options.sideBySide) groupId = splitGroup(groupId, false);
-    const alreadyOpen = state.groups.find((g) => g.id === groupId)?.inputs.some((i) => i.id === input.id) ?? false;
-    if (!alreadyOpen && !(await acquireInput(input))) return;
+    const isOpen = () => state.groups.find((g) => g.id === groupId)?.inputs.some((i) => i.id === input.id) ?? false;
+    if (!isOpen()) {
+        if (!(await acquireInput(input))) return;
+        // A double click opens a file twice. The first open added the tab meanwhile, which holds one reference.
+        if (isOpen()) disposeInput(input);
+    }
     if (options.selection) pendingSelections.set(input.id, options.selection);
     if (!options.preserveFocus) pendingFocus.add(input.id);
     const preview = (options.preview ?? false) && setting<boolean>('workbench.editor.enablePreview');
