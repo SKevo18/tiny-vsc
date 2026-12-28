@@ -1,11 +1,18 @@
 import * as monaco from 'monaco-editor';
 import { activeCodeEditor, openFile } from '@/editor/editors';
-import { registerCommands } from '@/lib/commands';
+import { getExtensionExports } from '@/extensions/registry';
+import { copyToClipboard } from '@/lib/clipboard';
+import { executeCommand, registerCommands } from '@/lib/commands';
+import { relative } from '@/lib/paths';
 import { setting } from '@/lib/settings';
 import { registerDecorationProvider } from '@/workbench/decorations';
-import { registerStatusItem } from '@/workbench/statusbar';
+import { notify } from '@/workbench/notifications';
+import { registerStatusItem, setStatusMessage } from '@/workbench/statusbar';
 import { registerPanelView } from '@/workbench/views';
-import { collapseAllProblems, ProblemsView, setShowErrors, setShowInfos, setShowWarnings, showErrors, showInfos, showWarnings } from './Problems';
+import { workspaceRoot } from '@/workspace';
+import type { IntellijApi } from '@ext/intellij/src/index';
+import { problemsMarkdown, type ReportEntry } from './markdown';
+import { collapseAllProblems, markerOrigin, ProblemsView, setShowErrors, setShowInfos, setShowWarnings, showErrors, showInfos, showWarnings } from './Problems';
 import { hasCachedProblems } from './cache';
 import { cancelWorkspaceScan, clearCachedProblems, registerWorkspaceScan, scanWorkspace, workspaceScanRunning } from './scan';
 import { installMarkerTracking, problemCounts, problemFiles, problemSeverity } from './store';
@@ -39,6 +46,33 @@ async function jumpToMarker(forward: boolean) {
     opened?.setPosition({ lineNumber: m.startLineNumber, column: m.startColumn });
     // Monaco's own marker widget shows the message under the line, starting from the marker at the cursor.
     opened?.trigger('problems', 'editor.action.marker.next', null);
+}
+
+const SEVERITY_LABEL: Partial<Record<monaco.MarkerSeverity, string>> = {
+    [monaco.MarkerSeverity.Error]: 'Error',
+    [monaco.MarkerSeverity.Warning]: 'Warning',
+    [monaco.MarkerSeverity.Info]: 'Info',
+};
+
+/** Copies every problem and the workspace's TODO comments, whatever the panel filters or collapses. */
+async function copyAllAsMarkdown() {
+    const todos = (await getExtensionExports<IntellijApi>('tiny-vsc.intellij')?.workspaceTodos()) ?? [];
+    const root = workspaceRoot();
+    const shortPath = (path: string) => (root && relative(root, path)) || path;
+    const entries: ReportEntry[] = problemFiles().flatMap((file) =>
+        file.markers.flatMap((m) => {
+            // Hints have no label because the panel never lists them.
+            const label = SEVERITY_LABEL[m.severity];
+            return label ? [{ path: shortPath(file.path), line: m.startLineNumber, column: m.startColumn, label, message: m.message, origin: markerOrigin(m) }] : [];
+        }),
+    );
+    for (const todo of todos) entries.push({ path: shortPath(todo.path), line: todo.line, column: todo.column, label: todo.tag, message: todo.text });
+    if (entries.length === 0) {
+        notify.info('There are no problems or TODO comments to copy.');
+        return;
+    }
+    await copyToClipboard(problemsMarkdown(entries));
+    setStatusMessage(`Copied ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} as Markdown`);
 }
 
 function registerDecorations() {
@@ -82,6 +116,7 @@ export function registerProblems(): void {
             },
             { icon: 'debug-stop', title: 'Cancel Workspace Scan', hidden: () => !workspaceScanRunning(), run: cancelWorkspaceScan },
             { icon: 'clear-all', title: 'Clear Cached Problems', hidden: () => !hasCachedProblems(), run: clearCachedProblems },
+            { icon: 'copy', title: 'Copy All as Markdown', run: () => void executeCommand('problems.copyAllAsMarkdown') },
             { icon: 'collapse-all', title: 'Collapse All', run: collapseAllProblems },
         ],
     });
@@ -94,6 +129,7 @@ export function registerProblems(): void {
         command: 'workbench.actions.view.problems',
     });
     registerCommands([
+        { id: 'problems.copyAllAsMarkdown', title: 'Copy All as Markdown', category: 'Problems', run: copyAllAsMarkdown },
         { id: 'editor.action.marker.nextInFiles', title: 'Go to Next Problem in Files (Error, Warning, Info)', category: 'Go', run: () => jumpToMarker(true) },
         { id: 'editor.action.marker.prevInFiles', title: 'Go to Previous Problem in Files (Error, Warning, Info)', category: 'Go', run: () => jumpToMarker(false) },
     ]);

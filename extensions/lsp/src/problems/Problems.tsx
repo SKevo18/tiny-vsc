@@ -38,6 +38,12 @@ function codeText(marker: monaco.editor.IMarker): string {
     return typeof marker.code === 'object' ? marker.code.value : (marker.code ?? '');
 }
 
+/** Tool and rule of a problem, like `ts(2304)`. */
+export function markerOrigin(marker: monaco.editor.IMarker): string {
+    const code = codeText(marker);
+    return `${marker.source ?? ''}${code ? `(${code})` : ''}`;
+}
+
 function matches(file: ProblemFile, marker: monaco.editor.IMarker, query: string): boolean {
     if (!query) return true;
     const negate = query.startsWith('!');
@@ -102,17 +108,13 @@ function FileRow(props: { file: ProblemFile; count: number }) {
 }
 
 function MarkerRow(props: { marker: monaco.editor.IMarker }) {
-    const code = () => codeText(props.marker);
     return (
         <>
             <Codicon class={`problems-severity ${SEVERITY_ICON[props.marker.severity]}`} name={SEVERITY_ICON[props.marker.severity] ?? 'info'} />
             <span class="problems-message" title={props.marker.message}>
                 <Highlighted text={props.marker.message.split('\n')[0]} />
             </span>
-            <span class="problems-description">
-                {props.marker.source ?? ''}
-                {code() ? `(${code()})` : ''}
-            </span>
+            <span class="problems-description">{markerOrigin(props.marker)}</span>
             <span class="problems-description">
                 [Ln {props.marker.startLineNumber}, Col {props.marker.startColumn}]
             </span>

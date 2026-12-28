@@ -43,7 +43,7 @@ Tiny VSC runs a SolidJS workbench and the Monaco editor on [Wails v3](https://wa
 
 - Built-in Language Server Protocol client: completion, hover, signature help, go to definition and references, rename, code actions, formatting, inlay hints, semantic tokens, code lens and diagnostics
 - Works with the servers you already have, like gopls, basedpyright, pyright, ruff, typescript-language-server, vue-language-server, rust-analyzer, intelephense, clangd, jdtls, csharp-ls, yaml-language-server
-- Problems panel with a workspace scan, Outline, Timeline, TODO panel, bookmarks, Better Comments, Markdown preview, a Python interpreter picker and YARA highlighting
+- Problems panel with a workspace scan and Markdown copy, Outline, Timeline, TODO panel, bookmarks, Better Comments, Markdown preview, a Python interpreter picker and YARA highlighting
 
 **Run and Debug**
 

@@ -32,7 +32,7 @@ interface SearchDone {
     limitHit: boolean;
 }
 
-interface TodoItem {
+export interface TodoItem {
     path: string;
     rel: string;
     line: number;
@@ -60,6 +60,7 @@ let searchCounter = 0;
 let currentSearch = -1;
 let pending: TodoItem[] = [];
 let scanRoot = '';
+let scanEnd = Promise.withResolvers<void>();
 
 const COMMENT_CLOSE = /\s*(\*\/|-->|--\}\}|-\}|\*\)|#\})\s*$/;
 
@@ -80,6 +81,13 @@ function excludes(): string[] {
     return Object.entries(globs).flatMap(([glob, enabled]) => (enabled === true ? [glob] : []));
 }
 
+function endScan() {
+    const { resolve: release } = scanEnd;
+    scanEnd = Promise.withResolvers();
+    setScanning(false);
+    release();
+}
+
 function scan() {
     const root = workspaceRoot();
     if (!root) return;
@@ -98,7 +106,7 @@ function scan() {
         useIgnoreFiles: setting<boolean>('search.useIgnoreFiles'),
         maxResults: MAX_RESULTS,
     }).catch((err: unknown) => {
-        setScanning(false);
+        endScan();
         notify.error(err, { source: 'TODO' });
     });
 }
@@ -112,12 +120,21 @@ function listen() {
         if (done.searchId !== currentSearch) return;
         const scanned = pending;
         pending = [];
-        setScanning(false);
+        endScan();
         setInterrupted(done.cancelled);
         if (done.cancelled) return;
         setItems(scanned.toSorted((a, b) => a.rel.localeCompare(b.rel) || a.line - b.line));
         setLimitHit(done.limitHit);
     });
+}
+
+export async function workspaceTodos(): Promise<TodoItem[]> {
+    while (workspaceRoot() && (stale() || scanning())) {
+        const { promise } = scanEnd;
+        if (!scanning()) scan();
+        await promise;
+    }
+    return workspaceRoot() ? items() : [];
 }
 
 const visibleItems = () => {
