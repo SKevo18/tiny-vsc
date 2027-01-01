@@ -272,6 +272,12 @@ func (e *Editor) windowCommand(win application.Window, cmd string, raw json.RawM
 			}
 			return files, nil
 		case "ready":
+			// Wails shows a new window without activating the app, so one opened from
+			// the Dock stays behind other apps. A reload must not take focus again.
+			// Focus waits for the event thread, which may be waiting for e.mu.
+			if !state.ready {
+				go bringForward(win)
+			}
 			state.ready = true
 			command := state.startupCommand
 			state.startupCommand = ""
