@@ -3,6 +3,12 @@
 All notable changes to Tiny VSC are listed here. The format follows [Keep a Changelog](https://keepachangelog.com)
 and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.1] - 2027-01-01
+
+### Bug fixes
+
+- **window**: Bring a newly opened window to the front
+
 ## [0.3.0] - 2026-12-28
 
 ### Features
